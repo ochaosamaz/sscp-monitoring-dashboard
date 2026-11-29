@@ -231,7 +231,7 @@
     <div class="hright">
       <button class="source-pill" id="srcPill" type="button" title="Hubungkan ke Google Sheets">
         <span class="dot demo" id="srcDot"></span>
-        <span id="srcLabel">Sumber: Google Drive · 45 Sertifikat Terhubung</span>
+        <span id="srcLabel">Sumber: Google Sheets — menyinkronkan...</span>
       </button>
       <div class="date">Per tanggal<br><b id="today"></b></div>
     </div>
@@ -328,7 +328,7 @@
         <small id="f_cur"></small>
       </label>
     </div>
-    <p class="nofile">Alat tanpa No. Sertifikat atau Tgl Kadaluarsa dianggap <b>Belum Sertifikasi</b>. Perubahan berlaku selama halaman ini terbuka — pakai tombol <b>Backup</b> untuk menyimpan salinannya.</p>
+    <p class="nofile">Alat tanpa No. Sertifikat atau Tgl Kadaluarsa dianggap <b>Belum Sertifikasi</b>. Perubahan <b>tersimpan otomatis di browser ini</b> dan tetap ada setelah halaman di-refresh. File sertifikat yang dilampirkan juga tersimpan di browser ini. Untuk pindah perangkat atau berbagi ke orang lain, pakai tombol <b>Backup</b> / <b>Ekspor CSV</b> atau hubungkan <b>Google Sheets</b>.</p>
     <div class="fa">
       <button type="button" class="btn g" id="btnCloseF">Batal</button>
       <button class="btn" type="submit">Simpan</button>
@@ -342,9 +342,9 @@
     <h3>Koneksi Google Sheets</h3>
     <div class="sheet-note">
       <b>Cara menghubungkan Spreadsheet Anda:</b><br>
-      1. Buat Google Sheet dengan header kolom persis seperti ini:<br>
-      <code>ID</code>, <code>Kategori</code>, <code>Nama Alat</code>, <code>Lokasi</code>, <code>No Sertifikat</code>, <code>Tgl Terbit</code>, <code>Tgl Kadaluarsa</code>, <code>Lembaga</code>, <code>Link Sertifikat</code><br>
-      2. Format tanggal di kolom <code>Tgl Terbit</code> dan <code>Tgl Kadaluarsa</code> disarankan <code>YYYY-MM-DD</code> (contoh: <code>2026-12-31</code>).<br>
+      1. Buat Google Sheet dengan header kolom seperti ini (Sheet yang terhubung saat ini memakai format ini):<br>
+      <code>ID Alat</code>, <code>Kategori</code>, <code>Nama Alat</code>, <code>Lokasi</code>, <code>No Sertifikat</code>, <code>Terbit</code>, <code>Kadaluarsa</code>, <code>Lembaga</code>, <code>Link Sertifikat</code> — varian <code>ID</code>, <code>Tgl Terbit</code>, dan <code>Tgl Kadaluarsa</code> juga diterima.<br>
+      2. Format tanggal di kolom <code>Terbit</code> dan <code>Kadaluarsa</code> disarankan <code>YYYY-MM-DD</code> (contoh: <code>2026-12-31</code>).<br>
       3. Klik <b>Share → Anyone with the link (Viewer)</b>, lalu tempel URL Google Sheets di bawah ini.
     </div>
     <div class="fg">
@@ -433,9 +433,120 @@
     { id: "DH ST 34", kat: "Jack Stand", nama: "Stand 50 Ton", lok: "Workshop PT. DHRS, Jobsite SSCP", no: "3137/PTT-BPP/X/26/AGF", terbit: "2026-10-01", exp: "2027-10-01", lem: "PT. Pionir Terratama", file: "https://drive.google.com/file/d/1H-nfRrur-3s5ArXpRFTfgtgtIc6ycPEk/view?usp=sharing" }
   ];
 
-  var CFG = { sheetUrl: "", ambang: 90, autoMin: 5 };
+  var DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1h1smRKsvcvS-YHiDfH1s_ddrGydRVjszTrFV3Ylf16U/edit";
+  var CFG = { sheetUrl: DEFAULT_SHEET_URL, ambang: 90, autoMin: 5, useDriveOnly: false };
   var DATA = SAMPLE_DATA.map(function(r){ var c = {}; for (var k in r) c[k] = r[k]; return c; });
-  var LOCAL_FILES = {}; // id -> {url, type, name} — hanya selama sesi ini
+  var LOCAL_FILES = {}; // id -> {url, type, name, blob} — dipulihkan dari IndexedDB saat halaman dibuka
+
+  /* ---------- Penyimpanan persisten di browser (bertahan setelah refresh) ---------- */
+  var LS_DATA_KEY = "sscp_dashboard_data_v2";
+  var LS_CFG_KEY = "sscp_dashboard_cfg_v2";
+  var storageOK = true;
+  function cleanForStore(list){
+    return list.map(function(d){
+      var r = {}; ["id","kat","nama","lok","no","terbit","exp","lem","file"].forEach(function(k){ r[k] = d[k] == null ? null : d[k]; });
+      return r;
+    });
+  }
+  function saveStored(showWarn){
+    try {
+      localStorage.setItem(LS_DATA_KEY, JSON.stringify(cleanForStore(DATA)));
+      localStorage.setItem(LS_CFG_KEY, JSON.stringify(CFG));
+      storageOK = true;
+      return true;
+    } catch (e) {
+      storageOK = false;
+      if (showWarn) toast("Penyimpanan browser penuh / tidak tersedia — pakai tombol Backup untuk menyimpan salinan.");
+      return false;
+    }
+  }
+  function loadStored(){
+    try {
+      var cfgRaw = localStorage.getItem(LS_CFG_KEY);
+      if (cfgRaw){
+        var c = JSON.parse(cfgRaw);
+        if (c && typeof c === "object"){
+          // Migrasi: konfigurasi lama tersimpan dengan sheetUrl kosong (default lama).
+          // Kosong tanpa penanda useDriveOnly artinya belum pernah memilih Sheet —
+          // pakai Sheet default baru. Hanya pilihan eksplisit "Pakai Data Drive" yang dihormati.
+          if (c.useDriveOnly === true){ CFG.useDriveOnly = true; CFG.sheetUrl = ""; }
+          else if (typeof c.sheetUrl === "string" && c.sheetUrl) CFG.sheetUrl = c.sheetUrl;
+          if (c.ambang) CFG.ambang = Math.max(1, parseInt(c.ambang, 10) || 90);
+          if (c.autoMin != null) CFG.autoMin = Math.max(0, parseInt(c.autoMin, 10) || 0);
+        }
+      }
+      var raw = localStorage.getItem(LS_DATA_KEY);
+      if (raw != null){
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)){
+          // Hormati data tersimpan apa adanya, termasuk hasil tambah/edit/hapus manual & daftar kosong bila semua dihapus
+          DATA = arr.filter(function(r){ return r && r.id; }).map(function(r){
+            return { id: String(r.id), kat: r.kat || "Lainnya", nama: r.nama || "", lok: r.lok || "", no: r.no || null, terbit: r.terbit || null, exp: r.exp || null, lem: r.lem || null, file: r.file || null };
+          });
+        }
+      }
+    } catch (e) { storageOK = false; }
+  }
+  loadStored();
+
+  /* File sertifikat lokal disimpan sebagai Blob di IndexedDB, karena Blob URL bawaan browser mati saat refresh */
+  var IDB_NAME = "sscp_cert_files_v1", IDB_STORE = "files";
+  function idbOpen(){
+    return new Promise(function(resolve, reject){
+      if (!("indexedDB" in window)) { reject(new Error("no idb")); return; }
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function(){ if (!req.result.objectStoreNames.contains(IDB_STORE)) req.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }
+  function idbPutFile(id, blob, type, name){
+    return idbOpen().then(function(db){
+      return new Promise(function(resolve){
+        try {
+          var tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put({ blob: blob, type: type || blob.type || "", name: name || "" }, id);
+          tx.oncomplete = function(){ db.close(); resolve(true); };
+          tx.onerror = function(){ db.close(); resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    }).catch(function(){ return false; });
+  }
+  function idbDeleteFile(id){
+    return idbOpen().then(function(db){
+      return new Promise(function(resolve){
+        try {
+          var tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete(id);
+          tx.oncomplete = function(){ db.close(); resolve(true); };
+          tx.onerror = function(){ db.close(); resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    }).catch(function(){ return false; });
+  }
+  function idbLoadAllFiles(){
+    return idbOpen().then(function(db){
+      return new Promise(function(resolve){
+        var out = {};
+        try {
+          var tx = db.transaction(IDB_STORE, "readonly");
+          var store = tx.objectStore(IDB_STORE);
+          var keysReq = store.getAllKeys(), valsReq = store.getAll();
+          var done = 0, keys = [], vals = [];
+          keysReq.onsuccess = function(){ keys = keysReq.result || []; if (++done === 2) finish(); };
+          valsReq.onsuccess = function(){ vals = valsReq.result || []; if (++done === 2) finish(); };
+          keysReq.onerror = valsReq.onerror = function(){ db.close(); resolve(out); };
+          function finish(){
+            for (var i = 0; i < keys.length; i++){
+              var v = vals[i];
+              if (v && v.blob) out[keys[i]] = v;
+            }
+            db.close(); resolve(out);
+          }
+        } catch (e) { resolve(out); }
+      });
+    }).catch(function(){ return {}; });
+  }
   var ORDER = ["Tersertifikasi", "Segera Habis", "Kadaluarsa", "Belum Sertifikasi"];
   var COL = { "Tersertifikasi": "#2E8B6A", "Segera Habis": "#E9A800", "Kadaluarsa": "#D14B3F", "Belum Sertifikasi": "#8C8478" };
   var CLS = { "Tersertifikasi": "b-ok", "Segera Habis": "b-warn", "Kadaluarsa": "b-bad", "Belum Sertifikasi": "b-none" };
@@ -656,24 +767,28 @@
   function showPvLoading(mb, msg){
     mb.innerHTML = '<div class="pv-load"><div class="spin" aria-hidden="true"></div><p>' + esc(msg) + "</p></div>";
   }
+  function showDrivePreview(mb, d, fid){
+    var dlUrl = "https://drive.usercontent.google.com/download?id=" + fid + "&export=download&confirm=t";
+    var dl = $("dl");
+    dl.removeAttribute("download");
+    dl.href = dlUrl; dl.style.display = "";
+    setPvTools(false);
+    $("pginfo").textContent = "";
+    mb.innerHTML = '<iframe src="https://drive.google.com/file/d/' + encodeURIComponent(fid) + '/preview" title="Sertifikat ' + esc(d.id) + '" allow="autoplay; fullscreen" allowfullscreen style="background:#fff"></iframe>';
+  }
   function showPvError(mb, d, fid){
     var dlUrl = fid ? "https://drive.usercontent.google.com/download?id=" + fid + "&export=download&confirm=t" : d.file;
     mb.innerHTML = '<div class="pv-load"><strong style="color:#fff;font-size:16px">Preview belum bisa dimuat</strong>' +
-      "<p>File sertifikat dari Google Drive tidak terambil utuh — biasanya karena koneksi terputus di tengah jalan. Coba lagi, atau pakai viewer Google / unduh file-nya.</p>" +
+      "<p>File sertifikat tidak terambil utuh. Coba lagi, atau buka preview Drive langsung di dalam halaman ini / unduh file-nya.</p>" +
       '<div class="pv-actions">' +
       '<button class="btn" type="button" id="pvRetry">Coba Lagi</button>' +
-      (fid ? '<button class="btn g" type="button" id="pvGView">Viewer Google</button>' : "") +
+      (fid ? '<button class="btn g" type="button" id="pvGView">Preview Drive</button>' : "") +
       '<a class="btn g" href="' + esc(dlUrl) + '">Unduh PDF</a>' +
       "</div></div>";
     var r = $("pvRetry");
     if (r) r.addEventListener("click", function(){ openM(d.id); });
     var gv = $("pvGView");
-    if (gv) gv.addEventListener("click", function(){
-      mb.innerHTML = '<iframe src="https://docs.google.com/viewer?url=' + encodeURIComponent(dlUrl) + '&embedded=true" title="Sertifikat ' + esc(d.id) + '" style="background:#fff"></iframe>';
-      var dl2 = $("dl");
-      dl2.removeAttribute("download");
-      dl2.href = dlUrl; dl2.style.display = "";
-    });
+    if (gv) gv.addEventListener("click", function(){ showDrivePreview(mb, d, fid); });
   }
   /* pdf.js dimuat dari CDN; kalau satu mirror gagal, coba mirror berikutnya. */
   var PDFJS_SOURCES = [
@@ -784,7 +899,9 @@
     }).catch(function(){
       if (token !== PV.token) return;
       setPvTools(false);
-      showPvError(mb, d, fid);
+      // File Drive: fetch bytes sering kena CORS/putus — langsung pakai preview resmi Drive di dalam modal
+      if (fid) showDrivePreview(mb, d, fid);
+      else showPvError(mb, d, fid);
     });
   }
   $("btnZoomIn").addEventListener("click", function(){
@@ -816,7 +933,8 @@
     } else if (d.file && /^https?:\/\//i.test(d.file)){
       var fid = driveId(d.file);
       if (fid){
-        loadPdfPreview(d, "https://drive.usercontent.google.com/download?id=" + fid + "&export=download&confirm=t", fid, fid, token);
+        // Preview resmi Drive: tampil langsung di modal ini, tanpa tab baru & tanpa fetch yang kena CORS
+        showDrivePreview(mb, d, fid);
       } else if (/\.pdf($|\?)/i.test(d.file)){
         loadPdfPreview(d, d.file, null, null, token);
       } else {
@@ -849,7 +967,7 @@
     ["id","kat","nama","lok","no","lem","terbit","exp"].forEach(function(k){ $("f_" + k).value = d[k] || ""; });
     $("f_link").value = d.file && /^https?:\/\//i.test(d.file) ? d.file : "";
     $("f_file").value = "";
-    $("f_cur").textContent = LOCAL_FILES[id] ? "File terlampir sesi ini: " + (LOCAL_FILES[id].name || "") + " (pilih file baru untuk mengganti)" : (d.file && /drive\.google\.com/.test(d.file) ? "Tersambung ke Google Drive — sertifikat bisa dibuka lewat tombol Lihat" : (d.file ? "File saat ini: " + d.file.split("/").pop() : ""));
+    $("f_cur").textContent = LOCAL_FILES[id] ? "File terlampir (tersimpan di browser ini): " + (LOCAL_FILES[id].name || "") + " (pilih file baru untuk mengganti)" : (d.file && /drive\.google\.com/.test(d.file) ? "Tersambung ke Google Drive — sertifikat bisa dibuka lewat tombol Lihat" : (d.file ? "File saat ini: " + d.file.split("/").pop() : ""));
     $("f_id").readOnly = !!id;
     $("fm").classList.add("open");
   }
@@ -875,12 +993,15 @@
     var fl = $("f_file").files[0];
     if (fl){
       if (LOCAL_FILES[id]) URL.revokeObjectURL(LOCAL_FILES[id].url);
-      LOCAL_FILES[id] = { url: URL.createObjectURL(fl), type: fl.type || "", name: fl.name };
+      LOCAL_FILES[id] = { url: URL.createObjectURL(fl), type: fl.type || "", name: fl.name, blob: fl };
+      idbPutFile(id, fl, fl.type || "", fl.name);
       if (!link) r.file = null;
     }
     if (old){ for (var k in r) old[k] = r[k]; } else { DATA.push(r); }
-    DATA.forEach(calc); closeF(); render();
-    toast(old ? "Alat " + id + " diperbarui." : "Alat " + id + " ditambahkan.");
+    DATA.forEach(calc);
+    var saved = saveStored(true);
+    closeF(); render();
+    toast((old ? "Alat " + id + " diperbarui" : "Alat " + id + " ditambahkan") + (saved ? " & tersimpan — tetap ada setelah refresh." : "."));
   });
 
   /* ---------- Hapus ---------- */
@@ -893,9 +1014,12 @@
   $("btnCancelDel").addEventListener("click", function(){ $("cm").classList.remove("open"); delId = null; });
   $("btnDoDel").addEventListener("click", function(){
     if (!delId) return;
-    DATA = DATA.filter(function(x){ return x.id !== delId; });
-    if (LOCAL_FILES[delId]){ URL.revokeObjectURL(LOCAL_FILES[delId].url); delete LOCAL_FILES[delId]; }
-    toast("Alat " + delId + " dihapus.");
+    var gone = delId;
+    DATA = DATA.filter(function(x){ return x.id !== gone; });
+    if (LOCAL_FILES[gone]){ URL.revokeObjectURL(LOCAL_FILES[gone].url); delete LOCAL_FILES[gone]; }
+    idbDeleteFile(gone);
+    saveStored(false);
+    toast("Alat " + gone + " dihapus & tersimpan.");
     delId = null; $("cm").classList.remove("open"); render();
   });
   $("cm").addEventListener("click", function(e){ if (e.target === this){ this.classList.remove("open"); delId = null; } });
@@ -930,8 +1054,8 @@
       try {
         var a = JSON.parse(t);
         if (!Array.isArray(a)) throw new Error("bad");
-        DATA = a; DATA.forEach(calc); render();
-        toast("Restore berhasil: " + DATA.length + " alat dimuat.");
+        DATA = a; DATA.forEach(calc); saveStored(false); render();
+        toast("Restore berhasil: " + DATA.length + " alat dimuat & tersimpan.");
       } catch (err){ toast("File backup tidak valid."); }
       ev.target.value = "";
     });
@@ -950,9 +1074,9 @@
   $("btnCloseS").addEventListener("click", closeSheetModal);
   $("sm").addEventListener("click", function(e){ if (e.target === this) closeSheetModal(); });
   $("btnDemo").addEventListener("click", function(){
-    CFG.sheetUrl = ""; setupAutoRefresh();
+    CFG.sheetUrl = ""; CFG.useDriveOnly = true; setupAutoRefresh();
     DATA = SAMPLE_DATA.map(function(r){ var c = {}; for (var k in r) c[k] = r[k]; return c; });
-    DATA.forEach(calc);
+    DATA.forEach(calc); saveStored(false);
     $("srcDot").className = "dot";
     $("srcLabel").textContent = "Sumber: Google Drive · 45 Sertifikat Terhubung";
     $("syncInfo").textContent = "";
@@ -1000,12 +1124,14 @@
     }).then(function(text){
       var rows = parseCSV(text);
       if (rows.length < 2) throw new Error("Spreadsheet kosong atau hanya berisi header.");
-      var hdr = rows[0].map(function(h){ return h.toLowerCase(); });
+      var hdr = rows[0].map(function(h){ return h.toLowerCase().trim(); });
       var idx = function(name){ return hdr.indexOf(name.toLowerCase()); };
-      var iId = idx("id"), iKat = idx("kategori"), iNama = idx("nama alat"), iLok = idx("lokasi"),
-          iNo = idx("no sertifikat"), iTer = idx("tgl terbit"), iExp = idx("tgl kadaluarsa"),
-          iLem = idx("lembaga"), iLink = idx("link sertifikat");
-      if (iId < 0 || iKat < 0 || iNama < 0) throw new Error("Header kolom wajib ada: ID, Kategori, Nama Alat.");
+      var idxAny = function(names){ for (var j = 0; j < names.length; j++){ var p = idx(names[j]); if (p >= 0) return p; } return -1; };
+      // Terima varian header Sheet default ini (ID Alat / Terbit / Kadaluarsa) maupun format lama (ID / Tgl Terbit / Tgl Kadaluarsa)
+      var iId = idxAny(["id", "id alat"]), iKat = idx("kategori"), iNama = idx("nama alat"), iLok = idx("lokasi"),
+          iNo = idxAny(["no sertifikat", "no. sertifikat", "nomor sertifikat"]), iTer = idxAny(["tgl terbit", "terbit", "tanggal terbit"]), iExp = idxAny(["tgl kadaluarsa", "kadaluarsa", "tanggal kadaluarsa"]),
+          iLem = idx("lembaga"), iLink = idxAny(["link sertifikat", "link", "file sertifikat"]);
+      if (iId < 0 || iKat < 0 || iNama < 0) throw new Error("Header kolom wajib ada: ID / ID Alat, Kategori, Nama Alat.");
       var parsed = [];
       for (var i = 1; i < rows.length; i++){
         var r = rows[i];
@@ -1033,23 +1159,31 @@
     $("srcDot").className = "dot demo";
     $("srcLabel").textContent = "Menyinkronkan Google Sheets...";
     return fetchSheetData(CFG.sheetUrl).then(function(list){
-      DATA = list; DATA.forEach(calc); render();
+      DATA = list; DATA.forEach(calc); saveStored(false); render();
       $("srcDot").className = "dot";
       $("srcLabel").textContent = "Google Sheets (" + DATA.length + " Alat)";
       $("syncInfo").textContent = "Terakhir sinkron: " + new Date().toLocaleTimeString("id-ID");
       if (!silent) toast("Sinkronisasi berhasil: " + DATA.length + " alat.");
     }).catch(function(err){
       $("srcDot").className = "dot err";
-      $("srcLabel").textContent = "Gagal Sinkron Sheet";
-      toast(err.message);
+      // Fallback ke data Drive 45 alat kalau Sheet gagal dimuat: jangan tampilkan halaman kosong.
+      if (!DATA || !DATA.length){
+        DATA = SAMPLE_DATA.map(function(r){ var c = {}; for (var k in r) c[k] = r[k]; return c; });
+        DATA.forEach(calc);
+      }
+      $("srcLabel").textContent = "Sheet Gagal — Fallback Data Drive (" + DATA.length + " Alat)";
+      $("syncInfo").textContent = "Gagal sinkron Sheet — menampilkan data Drive sebagai cadangan";
+      render();
+      toast("Gagal memuat Google Sheets — menampilkan data Drive (45 alat). " + err.message);
     });
   }
   $("formSheet").addEventListener("submit", function(e){
     e.preventDefault();
     CFG.sheetUrl = $("s_url").value.trim();
+    CFG.useDriveOnly = !CFG.sheetUrl;
     CFG.ambang = Math.max(1, parseInt($("s_ambang").value, 10) || 90);
     CFG.autoMin = Math.max(0, parseInt($("s_auto").value, 10) || 0);
-    DATA.forEach(calc);
+    DATA.forEach(calc); saveStored(false);
     if (CFG.sheetUrl){ syncSheet(false); } else { render(); }
     setupAutoRefresh();
     closeSheetModal();
@@ -1059,7 +1193,40 @@
     if (e.key === "Escape"){ closeM(); closeF(); closeSheetModal(); $("cm").classList.remove("open"); }
   });
 
+  // Pulihkan tampilan sumber dari konfigurasi tersimpan
+  try {
+    var hadStored = false;
+    try { hadStored = localStorage.getItem(LS_DATA_KEY) != null; } catch (e) {}
+    if (CFG.sheetUrl){
+      $("srcDot").className = "dot demo";
+      $("srcLabel").textContent = "Google Sheets — menyinkronkan...";
+      $("syncInfo").textContent = "Memuat data tersimpan / sinkron Sheets...";
+    } else if (hadStored){
+      $("syncInfo").textContent = "Data tersimpan di browser ini — perubahan manual tetap ada setelah refresh";
+    }
+  } catch (e) {}
+
   render();
+
+  // Pulihkan file sertifikat lokal dari IndexedDB, lalu gambar ulang agar tombol Lihat aktif lagi setelah refresh
+  idbLoadAllFiles().then(function(files){
+    var changed = false;
+    Object.keys(files).forEach(function(id){
+      // Hanya pulihkan untuk alat yang masih ada di register
+      if (!DATA.some(function(d){ return d.id === id; })) return;
+      var v = files[id];
+      if (LOCAL_FILES[id]) URL.revokeObjectURL(LOCAL_FILES[id].url);
+      LOCAL_FILES[id] = { url: URL.createObjectURL(v.blob), type: v.type || v.blob.type || "", name: v.name || "", blob: v.blob };
+      changed = true;
+    });
+    if (changed) render();
+  });
+
+  // Jika dulu terhubung ke Google Sheets, lanjutkan sinkron & auto-refresh setelah refresh
+  if (CFG.sheetUrl){
+    setupAutoRefresh();
+    syncSheet(true);
+  }
 </script>
 </body>
 </html>

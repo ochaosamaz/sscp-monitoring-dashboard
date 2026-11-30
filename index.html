@@ -253,6 +253,7 @@
   <nav class="tabs" aria-label="Pilih tampilan dashboard">
     <button class="tab on" id="tabBtnSert" type="button" role="tab" aria-selected="true" aria-controls="tabSert">Sertifikasi Alat</button>
     <button class="tab" id="tabBtnComm" type="button" role="tab" aria-selected="false" aria-controls="tabComm">Commissioning<span class="tab-badge" id="commBadge" hidden></span></button>
+    <button class="tab" id="tabBtnPr" type="button" role="tab" aria-selected="false" aria-controls="tabPr">PR Monitoring<span class="tab-badge" id="prBadge" hidden></span></button>
   </nav>
 
   <div id="tabSert">
@@ -355,6 +356,53 @@
     <p class="nofile" id="ccount"></p>
   </section>
   </div><!-- /tabComm -->
+
+  <div id="tabPr" hidden>
+  <section class="kpis" id="pkpis" aria-label="Ringkasan PR monitoring"></section>
+
+  <section class="grid">
+    <div class="card">
+      <h3>Status Receipt</h3>
+      <div class="dn">
+        <div class="ch">
+          <canvas id="c3"></canvas>
+          <div class="ctr" id="pctr"></div>
+        </div>
+        <div id="pleg"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Item per Bulan ETA <small>(diterima penuh / total ber-ETA)</small></h3>
+      <div class="scrollbox" id="pbars"></div>
+    </div>
+
+    <div class="card">
+      <h3>ETA Terlewat <small>(belum diterima penuh)</small></h3>
+      <div id="pprio"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>
+      <span>Register PR Monitoring</span>
+      <small>Data awal dari file PR_Monitoring.xlsx · Order Date 1 Agu – 30 Nov 2026</small>
+    </h3>
+    <div class="tools">
+      <input id="pq" type="search" placeholder="Cari PR No, deskripsi item, PO No..." aria-label="Cari item PR">
+      <select id="pfStatus" aria-label="Filter status receipt"></select>
+      <button class="btn g" id="pbtnReset" type="button">Reset</button>
+      <button class="btn g" id="pbtnCSV" type="button">Ekspor CSV</button>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr id="pthead"></tr></thead>
+        <tbody id="ptb"></tbody>
+      </table>
+    </div>
+    <p class="nofile" id="pcount"></p>
+  </section>
+  </div><!-- /tabPr -->
 </main>
 
 <footer>PT Darma Henwa Tbk — Site SSCP · Sebuku Sejaka Coal Project · Sertifikasi oleh PT. Pionir Terratama · File sertifikat tersambung dari Google Drive</footer>
@@ -1683,17 +1731,22 @@
   }
   COMM_DATA.forEach(ccalc);
 
-  function showTab(comm){
-    $("tabSert").hidden = comm;
-    $("tabComm").hidden = !comm;
-    $("tabBtnSert").classList.toggle("on", !comm);
-    $("tabBtnComm").classList.toggle("on", comm);
-    $("tabBtnSert").setAttribute("aria-selected", comm ? "false" : "true");
-    $("tabBtnComm").setAttribute("aria-selected", comm ? "true" : "false");
-    if (comm) crender();
+  function showTab(name){
+    $("tabSert").hidden = name !== "sert";
+    $("tabComm").hidden = name !== "comm";
+    $("tabPr").hidden = name !== "pr";
+    $("tabBtnSert").classList.toggle("on", name === "sert");
+    $("tabBtnComm").classList.toggle("on", name === "comm");
+    $("tabBtnPr").classList.toggle("on", name === "pr");
+    $("tabBtnSert").setAttribute("aria-selected", name === "sert" ? "true" : "false");
+    $("tabBtnComm").setAttribute("aria-selected", name === "comm" ? "true" : "false");
+    $("tabBtnPr").setAttribute("aria-selected", name === "pr" ? "true" : "false");
+    if (name === "comm") crender();
+    if (name === "pr") prender();
   }
-  $("tabBtnSert").addEventListener("click", function(){ showTab(false); });
-  $("tabBtnComm").addEventListener("click", function(){ showTab(true); });
+  $("tabBtnSert").addEventListener("click", function(){ showTab("sert"); });
+  $("tabBtnComm").addEventListener("click", function(){ showTab("comm"); });
+  $("tabBtnPr").addEventListener("click", function(){ showTab("pr"); });
 
   function fillCType(){
     var cnt = {};
@@ -1831,6 +1884,957 @@
     toast("CSV commissioning diekspor (" + r.length + " unit).");
   });
   crender();
+
+  /* ================= PR Monitoring =================
+     Data awal tertanam dari PR_Monitoring.xlsx (sheet "PR Monitoring", baris 6–796).
+     Hanya 7 kolom yang disimpan & ditampilkan: PR No, Item Description 1,
+     Item Description 2, PO No, Orig Qty, ETA, Receipt Status. */
+  var PR_DATA = [
+  {"pr":"000014","d1":"FILTER ELEMENT","d2":"PN: 600-211-1340","po":"RS0020","qty":40,"eta":"2026-08-10","rc":"None-Received"},
+{"pr":"000014","d1":"SEPARATOR,WATER,LIQUID FUEL","d2":"PN: 600-319-3111","po":"RS0020","qty":20,"eta":"2026-08-10","rc":"None-Received"},
+{"pr":"000014","d1":"FILTER ELEMENT,FLUID","d2":"PN: 600-319-3550","po":"RS0020","qty":40,"eta":"2026-08-10","rc":"None-Received"},
+{"pr":"000015","d1":"MAINTENANCE KIT PMS 500 R9200","d2":"PN: LL-11754156","po":"RS0019","qty":1,"eta":"2026-08-10","rc":"None-Received"},
+{"pr":"000016","d1":"GENERAL INSPECTIONS R9200 SN040170","d2":null,"po":"RS0062","qty":0,"eta":"2026-08-19","rc":"Full-Received"},
+{"pr":"000019","d1":"GREASE PUMP LINCOLN 84804 SERIES B","d2":null,"po":"RS0068","qty":2,"eta":"2026-09-02","rc":"Full-Received"},
+{"pr":"000019","d1":"FIRE LUBE 300 GREASE PUMP PNEUMATIC 50:1","d2":"GRACO PN: 239888","po":"RS0068","qty":1,"eta":"2026-09-02","rc":"Full-Received"},
+{"pr":"000019","d1":"REPAIR KIT AIR MOTOR FOR FIRE-BALL 300","d2":"& MONARK  AIR MOTORS PN: 206728","po":"RS0068","qty":1,"eta":"2026-09-02","rc":"Full-Received"},
+{"pr":"000019","d1":"REPAIR KIT DISPLACEMENT PUMP 10:1","d2":"PN: 821152230","po":"RS0507","qty":1,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000020","d1":"DIAPHRAGM PUMP HUSKY 2150A SERIES 3/4","d2":null,"po":"RS0033","qty":3,"eta":"2026-08-15","rc":"Full-Received"},
+{"pr":"000021","d1":"TYRE BARRIER 25 R.37 HD785","d2":null,"po":"RS0503","qty":2,"eta":"2026-11-22","rc":"Full-Received"},
+{"pr":"000022","d1":"PLAT BESI 3 MM","d2":null,"po":"RS0049","qty":5,"eta":"2026-08-15","rc":"Full-Received"},
+{"pr":"000022","d1":"PLAT BESI 4 MM","d2":null,"po":"RS0049","qty":10,"eta":"2026-08-15","rc":"Full-Received"},
+{"pr":"000022","d1":"PLAT BESI 6 MM","d2":null,"po":"RS0049","qty":5,"eta":"2026-08-15","rc":"Full-Received"},
+{"pr":"000022","d1":"BESI U 100 x 50 x 5 mm ; 6 meter","d2":null,"po":"RS0049","qty":2,"eta":"2026-08-12","rc":"Full-Received"},
+{"pr":"000022","d1":"HEAD LAMP RECHARGABLE","d2":null,"po":"RS0066","qty":2,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000022","d1":"RODA 5 INCH","d2":null,"po":"RS0066","qty":20,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000025","d1":"Kennedy Toolset Jinjing Mekanik","d2":null,"po":"RS0044","qty":4,"eta":"2026-08-27","rc":"Full-Received"},
+{"pr":"000027","d1":"Plat besi 1mm ukuran 150cm x 300cm","d2":null,"po":"RS0049","qty":8,"eta":"2026-08-15","rc":"Full-Received"},
+{"pr":"000027","d1":"Plat besi 2mm ukuran 150cm x 300cm","d2":null,"po":"RS0049","qty":8,"eta":"2026-08-15","rc":"Full-Received"},
+{"pr":"000028","d1":"Kennedy Toolset Jinjing Mekanik","d2":null,"po":"RS0044","qty":4,"eta":"2026-08-27","rc":"Full-Received"},
+{"pr":"000029","d1":"Kennedy Toolset Jinjing Mekanik","d2":null,"po":"RS0044","qty":4,"eta":"2026-08-27","rc":"Full-Received"},
+{"pr":"000030","d1":"Kennedy Toolset Jinjing Mekanik","d2":null,"po":"RS0044","qty":4,"eta":"2026-08-27","rc":"Full-Received"},
+{"pr":"000031","d1":"Kennedy Toolset Jinjing Mekanik","d2":null,"po":"RS0044","qty":4,"eta":"2026-08-27","rc":"Full-Received"},
+{"pr":"000032","d1":"Kennedy Toolset Jinjing Mekanik","d2":null,"po":"RS0044","qty":4,"eta":"2026-08-27","rc":"Full-Received"},
+{"pr":"000033","d1":"Kennedy Toolset Jinjing Mekanik","d2":null,"po":"RS0044","qty":1,"eta":"2026-08-27","rc":"Full-Received"},
+{"pr":"000034","d1":"WELDING SCREEN FOR WELDER","d2":"1700 x 1740 cm","po":"RS0054","qty":2,"eta":"2026-08-17","rc":"Full-Received"},
+{"pr":"000035","d1":"Oil Sample Vacuum Pump","d2":null,"po":"RS0053","qty":20,"eta":"2026-08-24","rc":"Full-Received"},
+{"pr":"000037","d1":"MASTER KEY KOMATSU HD","d2":null,"po":"RS0154","qty":20,"eta":"2026-09-08","rc":"Full-Received"},
+{"pr":"000037","d1":"Motor Washpad Pump Merk teco 20 Hp 15 kw","d2":"2 pole 3 phasa 380","po":"RS0088","qty":2,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000037","d1":"COUPLING EBARA PUMP","d2":null,"po":"RS0088","qty":2,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000037","d1":"CNP PUMP CDMF10 ASSY WITH MOTOR","d2":null,"po":"RS0088","qty":1,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000037","d1":"BOLT NUT WASHER SET (BOLT 19, SIZE 8 CM)","d2":null,"po":"RS0088","qty":30,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000038","d1":"pH TDS Temperature Meter Tester - KT-686","d2":"TDS TEMPERATURE METER TESTER -","po":"RS0129","qty":10,"eta":"2026-09-09","rc":"Full-Received"},
+{"pr":"000038","d1":"Compression Tester Kit TU-15 Cylinder","d2":"TU-15","po":"RS0129","qty":1,"eta":"2026-09-09","rc":"Full-Received"},
+{"pr":"000038","d1":"Battery Health Tester","d2":"ANCEL BST500 12V 24V","po":"RS0129","qty":3,"eta":"2026-09-09","rc":"Full-Received"},
+{"pr":"000038","d1":"Flexible Magnet Pick Up Tool","d2":"MAGNET PICK UP TOOL TMF-1168","po":"RS0129","qty":10,"eta":"2026-09-09","rc":"Full-Received"},
+{"pr":"000038","d1":"Selang Elastis 3/16 inch, 100 meter","d2":"PUSO SELANG ELASTIS PUSO 3/16","po":"RS0129","qty":1,"eta":"2026-09-09","rc":"Full-Received"},
+{"pr":"000039","d1":"INSITE LITE REGISTRATION","d2":null,"po":"RS0157","qty":1,"eta":"2026-09-15","rc":"Full-Received"},
+{"pr":"000039","d1":"INSITE LITE/PRO","d2":null,"po":"RS0157","qty":1,"eta":"2026-09-15","rc":"Full-Received"},
+{"pr":"000040","d1":"Liebherr SCULi","d2":"(Ref. PO A17515)","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000040","d1":"Connecting Cable Sculi: PN 12206369","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000041","d1":"Liebherr LinDiag Tools Diagnostic","d2":"(Ref. PO A17515)","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000041","d1":"LinDiag License Customer","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000041","d1":"LinDiag Access Customer","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000041","d1":"VENTION Kable Patch Cat. 6 UTP 2M Hitam","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000042","d1":"KOMATSU VHMS Tools Diagnostic","d2":null,"po":"RS0240","qty":1,"eta":"2026-09-24","rc":"Full-Received"},
+{"pr":"000043","d1":"CAN bus Communication Interface Card","d2":"LGMG RTH100","po":"RS0234","qty":1,"eta":"2026-11-25","rc":"None-Received"},
+{"pr":"000043","d1":"KABEL 2x1.5 mm CRIMSON","d2":null,"po":"RS0391","qty":1,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000043","d1":"Terminal Male pin 5559 SKUN MOTHERBOARD","d2":null,"po":"RS0391","qty":1,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000045","d1":"SPECIAL TRANSPORT SEND PART AC TO SSCP","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000046","d1":"SPECIAL TRANSPORT SEND TURBOCHARGE","d2":"WKP TO SSCP DUE TO UNIT BD","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000047","d1":"Fuel Dispensing Completed Set","d2":"Assembly on heavy duty steel based frame","po":"RS0121","qty":1,"eta":"2026-11-02","rc":"None-Received"},
+{"pr":"000047","d1":"Fuel Dispensing Completed Set","d2":"Assembly on heavy duty steel based frame","po":"RS0121","qty":1,"eta":"2026-11-02","rc":"None-Received"},
+{"pr":"000048","d1":"TOOL ASSY FOR ADJUST SUSPENSION HD","d2":"PN 792-610-1200","po":"RS0109","qty":1,"eta":"2026-09-15","rc":"Full-Received"},
+{"pr":"000049","d1":"TOOLS SET KENNEDY","d2":"DETAIL ATTACH","po":"RS0233","qty":25,"eta":"2026-11-09","rc":"Full-Received"},
+{"pr":"000050","d1":"SOCKET 3/4 & 1\"","d2":null,"po":"RS0233","qty":6,"eta":"2026-11-09","rc":"Full-Received"},
+{"pr":"000051","d1":"SEAL KIT RESEAL CYLINDER TELESCOPIC","d2":null,"po":"RS0105","qty":1,"eta":"2026-09-04","rc":"Full-Received"},
+{"pr":"000051","d1":"JASA REPAIR CYLINDER TELESCOPIC","d2":"BJP 5545","po":"RS0106","qty":0,"eta":"2026-09-04","rc":"Full-Received"},
+{"pr":"000052","d1":"SEAL KIT RESEAL CYLINDER TELESCOPIC","d2":null,"po":"RS0107","qty":1,"eta":"2026-09-04","rc":"Full-Received"},
+{"pr":"000052","d1":"JASA REPAIR CYLINDER TELESCOPIC","d2":"bjp - 5546","po":"RS0108","qty":0,"eta":"2026-09-04","rc":"Full-Received"},
+{"pr":"000053","d1":"SEAL KIT RESEAL CYLINDER TELESCOPIC","d2":"BJP 5548","po":"RS0103","qty":1,"eta":"2026-09-04","rc":"Full-Received"},
+{"pr":"000053","d1":"JASA REPAIR CYLINDER TELESCOPIC","d2":"BJP 5548","po":"RS0104","qty":0,"eta":"2026-09-04","rc":"Full-Received"},
+{"pr":"000054","d1":"EON MOUNTING 100 @18 L","d2":null,"po":"RS0110","qty":1,"eta":"2026-09-02","rc":"Full-Received"},
+{"pr":"000054","d1":"EON MOUNTING 200 @18 Litre","d2":null,"po":"RS0110","qty":1,"eta":"2026-09-02","rc":"Full-Received"},
+{"pr":"000054","d1":"EON RIM 776","d2":null,"po":"RS0110","qty":1,"eta":"2026-09-02","rc":"Full-Received"},
+{"pr":"000055","d1":"LONG REACH ON CHUCK PN: CH346 HALTEC","d2":null,"po":"RS0215","qty":2,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000055","d1":"AIR WATER SEPARATOR","d2":null,"po":"RS0433","qty":6,"eta":"2026-10-22","rc":"Full-Received"},
+{"pr":"000055","d1":"SPRING BALANCER","d2":null,"po":"RS0397","qty":2,"eta":"2026-10-05","rc":"Full-Received"},
+{"pr":"000055","d1":"PNEUMATIC AIR GRINDER","d2":null,"po":"RS0434","qty":2,"eta":"2026-10-13","rc":"Full-Received"},
+{"pr":"000055","d1":"LARGE BORE SWIVE VALVE WH-45-2 1/2","d2":"HALTEC","po":"RS0215","qty":15,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000055","d1":"AIR SPRAY GUN","d2":null,"po":"RS0434","qty":2,"eta":"2026-10-13","rc":"Full-Received"},
+{"pr":"000055","d1":"LITHOGRAFIC MARKING CHART 595 0131","d2":null,"po":"RS0545","qty":2,"eta":"2026-10-17","rc":"Full-Received"},
+{"pr":"000055","d1":"SEALASTIC TRUCK 510 1155","d2":null,"po":"RS0545","qty":2,"eta":"2026-10-17","rc":"Full-Received"},
+{"pr":"000055","d1":"SEALFIX FOR TRUCK TYRE 510 1863","d2":null,"po":"RS0545","qty":2,"eta":"2026-10-13","rc":"Full-Received"},
+{"pr":"000055","d1":"377 LOCK-ON AIR CHUCK LONG","d2":null,"po":"RS0216","qty":2,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000055","d1":"328 LOCK-ON AIR CHUCK SHORT","d2":null,"po":"RS0215","qty":2,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000055","d1":"HOSE TYRE FRONT WH-45-12 HALTEC","d2":null,"po":"RS0215","qty":50,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000055","d1":"HOSE TYRE REAR WH-45-4 HALTEC","d2":null,"po":"RS0215","qty":50,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000056","d1":"Portable tool Vacuum Pump AC system","d2":"Makita DVP181ZK 18V LXT 4 CFM Dual-Stage","po":"RS0203","qty":1,"eta":"2026-10-03","rc":"Full-Received"},
+{"pr":"000058","d1":"LABOUR TROUBLESHOOTING EX3059","d2":null,"po":"RS0116","qty":0,"eta":"2026-08-28","rc":"Full-Received"},
+{"pr":"000058","d1":"LABOUR R&I ENGINE","d2":null,"po":"RS0117","qty":0,"eta":"2026-09-01","rc":"Full-Received"},
+{"pr":"000059","d1":"CHAIN SLING 4 LEGS SIZE 16MMX6METER CROS","d2":null,"po":"RS0222","qty":1,"eta":"2026-09-15","rc":"Full-Received"},
+{"pr":"000060","d1":"OVAL GEAR METER 1\"","d2":"PN: 842040100","po":"RS0139","qty":4,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000064","d1":"AIR DIAPH PUMP 1\" (AL/HYTREL/HYTREL)","d2":null,"po":"RS0136","qty":1,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000064","d1":"GREASE PUMP TUBE:; LINCOLN","d2":"84991","po":"RS0137","qty":1,"eta":"2026-09-03","rc":"Full-Received"},
+{"pr":"000065","d1":"SPECIAL TRANSPORT TENSIONER ACP TO SSCP","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000066","d1":"SPECIAL TRANSPORT PIPING R9200","d2":null,"po":"RS0115","qty":0,"eta":"2026-08-31","rc":"None-Received"},
+{"pr":"000067","d1":"HYDRAULIC JACK SAFERLIFT ST-80 - 80 TON","d2":"FREE COMMISIONING & TRAINING","po":"RS0242","qty":1,"eta":"2026-09-26","rc":"Full-Received"},
+{"pr":"000068","d1":"STARBIT SOCKET SET TEKIRO SC-SB0636","d2":null,"po":"RS0196","qty":2,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000068","d1":"Start Bit Sock Socket T60 WIPRO SHORT","d2":"1/2\" T60X55MM","po":"RS0193","qty":10,"eta":"2026-09-18","rc":"Full-Received"},
+{"pr":"000069","d1":"OTR Bead Breaker","d2":null,"po":"RS0226","qty":1,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000069","d1":"Combi Bead Breaker Modified","d2":null,"po":"RS0241","qty":1,"eta":"2026-09-26","rc":"Full-Received"},
+{"pr":"000069","d1":"Foot Pump Turbo II","d2":null,"po":"RS0226","qty":1,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000069","d1":"Air Chuck Pressure size 6\" / 150 mm","d2":null,"po":"RS0227","qty":10,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000069","d1":"Air Chuck Pressure size 14\" / 355 mm","d2":null,"po":"RS0228","qty":10,"eta":"2026-09-23","rc":"Full-Received"},
+{"pr":"000069","d1":"HUGO Spring Balancer 20 Kg","d2":null,"po":"RS0194","qty":1,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000070","d1":"KOMATSU - Engine Blowby Checker","d2":null,"po":"RS0235","qty":1,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 76 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 90 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 80 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 91 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 87 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 129 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 129 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 65 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 66 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 67 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 91 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 80 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 84 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 129 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 77 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION STAND HEIGHT 80 CM","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION HYD JACK 100 TON","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"SERTIIFICATION HYD JACK 150 TON","d2":null,"po":"RS0142","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000072","d1":"TRANSPORT PP PIONIR TERRATAMA ( RP.5 JT)","d2":null,"po":"RS0143","qty":0,"eta":"2026-09-03","rc":"None-Received"},
+{"pr":"000073","d1":"HYTORC HY-4XLCT + Hex Link 41 mm (1 set)","d2":null,"po":"RS0202","qty":1,"eta":"2026-09-24","rc":"Full-Received"},
+{"pr":"000074","d1":"Torque Wrench TEKIRO","d2":"TQ-WR0324 TR3000 1/2\"","po":"RS0196","qty":1,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000074","d1":"Torque Wrench TEKIRO","d2":"TQ-WR0325 TR5000 3/4\"","po":"RS0196","qty":1,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000074","d1":"BRASS HAMMER 5 KG","d2":null,"po":"RS0243","qty":4,"eta":"2026-09-27","rc":"Full-Received"},
+{"pr":"000074","d1":"KRISBOW KABEL ROLL 50 MTR","d2":null,"po":"RS0243","qty":2,"eta":"2026-09-27","rc":"Full-Received"},
+{"pr":"000074","d1":"DEWALT DCF964 Cordless Impact Wrench 3/4","d2":"DCF964P2T-KR","po":"RS0194","qty":1,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000074","d1":"Stang Gouging Torch K-4000 ARCMASTER","d2":null,"po":"RS0244","qty":1,"eta":"2026-09-27","rc":"Full-Received"},
+{"pr":"000074","d1":"Ingersollrand Air impact wrench 3/4\"","d2":"IR-261","po":"RS0251","qty":1,"eta":"2026-09-27","rc":"Full-Received"},
+{"pr":"000074","d1":"Ingersoll Rand Air Impact Wrench 1/2\"","d2":"IR 231C-AP","po":"RS0251","qty":1,"eta":"2026-09-27","rc":"Full-Received"},
+{"pr":"000074","d1":"Battery Hydraulic Crimping Tool","d2":"Battery Pipe Pressing Tool (EZ-71500)","po":"RS0411","qty":1,"eta":"2026-11-07","rc":"None-Received"},
+{"pr":"000075","d1":"3/4\" SQ DRIVE TORQUE WRENCH","d2":"Torque Range: 200-1,340 ft.lbs (271-1,81","po":"RS0202","qty":1,"eta":"2026-09-24","rc":"Full-Received"},
+{"pr":"000075","d1":"1\" SQ DRIVE TORQUE WRENCH","d2":"Torque Range: 464-3,117 ft.lbs(629-4,22)","po":"RS0202","qty":1,"eta":"2026-09-24","rc":"Full-Received"},
+{"pr":"000075","d1":"230V, 10K PSI, 4 STAGE PUMP W/OIL COOLER","d2":null,"po":"RS0202","qty":1,"eta":"2026-09-24","rc":"Full-Received"},
+{"pr":"000075","d1":"15' STEEL TWINLINE HOSE ASSY","d2":null,"po":"RS0202","qty":1,"eta":"2026-09-24","rc":"Full-Received"},
+{"pr":"000076","d1":"TEKIRO DONGKRAK BOTOL TEKIRO 20 TON","d2":"AU-BJ1914","po":"RS0195","qty":6,"eta":"2026-09-20","rc":"Full-Received"},
+{"pr":"000076","d1":"TEKIRO DONGKRAK BOTOL TEKIRO 30 TON","d2":"AU-BJ1915","po":"RS0193","qty":8,"eta":"2026-09-18","rc":"Full-Received"},
+{"pr":"000076","d1":"TEKIRO DONGKRAK BOTOL TEKIRO 50 TON","d2":"AU-BJ1916","po":"RS0194","qty":6,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000077","d1":"Tachometer Fluke 931","d2":null,"po":"RS0203","qty":1,"eta":"2026-10-03","rc":"Full-Received"},
+{"pr":"000077","d1":"Feeler gauge TEKIRO (AU-FG1292)","d2":null,"po":"RS0204","qty":10,"eta":"2026-09-27","rc":"Full-Received"},
+{"pr":"000078","d1":"LABOUR COST PMS INITIAL 100 HOURS","d2":"9 x DW105A","po":"RS0288","qty":0,"eta":"2026-09-25","rc":"None-Received"},
+{"pr":"000079","d1":"Nitrogen filling tools suspensi","d2":"Liugong DW105A","po":"RS0205","qty":1,"eta":"2026-09-17","rc":"Full-Received"},
+{"pr":"000080","d1":"MAKITA Vacuum Pump AC Portable","d2":"DVP181ZK 4 CFM 18V LXT","po":"RS0203","qty":1,"eta":"2026-10-03","rc":"Full-Received"},
+{"pr":"000085","d1":"Wire Feeder 500A","d2":"Interconnection Cable 5m","po":"RS1020","qty":1,"eta":"2026-11-28","rc":"Full-Received"},
+{"pr":"000085","d1":"MULTIPRO MIG Torch MPP 500A / MPPE 500A","d2":"Stang CO\u2082 MIG 500A","po":"RS0724","qty":1,"eta":"2026-11-11","rc":"Full-Received"},
+{"pr":"000085","d1":"CO\u2082 Heater Regulator 220V","d2":null,"po":"RS0566","qty":1,"eta":"2026-10-31","rc":"Full-Received"},
+{"pr":"000085","d1":"Selang Gas CO\u2082","d2":null,"po":"RS0566","qty":1,"eta":"2026-10-31","rc":"Full-Received"},
+{"pr":"000085","d1":"Wipro Jack Stand 20 Ton","d2":null,"po":"RS0410","qty":4,"eta":"2026-10-22","rc":"Full-Received"},
+{"pr":"000085","d1":"Multiplier set GENIUS 401500","d2":"1/2\" Input \u00d7 3/4\" Output","po":"RS0725","qty":1,"eta":"2026-11-11","rc":"Full-Received"},
+{"pr":"000085","d1":"Multiplier Set GENIUS 602000","d2":"3/4\" Input \u00d7 1\" Output","po":"RS0411","qty":1,"eta":"2026-11-07","rc":"Full-Received"},
+{"pr":"000085","d1":"TEKIRO Pompa Manual Oli Drum 20 Liter","d2":null,"po":"RS0566","qty":1,"eta":"2026-10-31","rc":"Full-Received"},
+{"pr":"000085","d1":"Pompa Oli ORIENTAL WS-32","d2":"Pompa Minyak Drum Putar","po":"RS0566","qty":1,"eta":"2026-10-31","rc":"Full-Received"},
+{"pr":"000089","d1":"STIKER HIJAU FOR STIKER NO LAMBUNG","d2":null,"po":"RS0332","qty":2,"eta":"2026-09-26","rc":"Full-Received"},
+{"pr":"000089","d1":"STIKER PUTIH FOR STIKER NO LAMBUNG","d2":null,"po":"RS0332","qty":2,"eta":"2026-09-26","rc":"Full-Received"},
+{"pr":"000090","d1":"DRUM LIFTER CHAIN ( SELING ) SET","d2":null,"po":"RS0384","qty":1,"eta":"2026-10-04","rc":"Full-Received"},
+{"pr":"000090","d1":"HOOK RANTAI 4 TON CROSBY","d2":null,"po":"RS0384","qty":2,"eta":"2026-10-04","rc":"Full-Received"},
+{"pr":"000090","d1":"HOOK RANTAI 8 TON CROSBY","d2":null,"po":"RS0384","qty":2,"eta":"2026-10-04","rc":"Full-Received"},
+{"pr":"000090","d1":"HOOK SWIVEL 9 TON","d2":null,"po":"RS0384","qty":1,"eta":"2026-10-04","rc":"Full-Received"},
+{"pr":"000090","d1":"RACHET CHAIN SEET  (BINDER) 10  TON","d2":null,"po":"RS0384","qty":2,"eta":"2026-10-04","rc":"Full-Received"},
+{"pr":"000090","d1":"ROPE TAG LINE NILON 30 METER","d2":null,"po":"RS0385","qty":4,"eta":"2026-10-04","rc":"Full-Received"},
+{"pr":"000091","d1":"WEBBING SLING 1 TON, 3 MTR","d2":null,"po":"RS0311","qty":2,"eta":"2026-09-21","rc":"Full-Received"},
+{"pr":"000091","d1":"WEBBING SLING 2 TON, 3 MTR","d2":null,"po":"RS0311","qty":2,"eta":"2026-09-21","rc":"Full-Received"},
+{"pr":"000091","d1":"WEBBING SLING 3 TON, 4 MTR","d2":null,"po":"RS0311","qty":2,"eta":"2026-09-21","rc":"Full-Received"},
+{"pr":"000091","d1":"WEBBING SLING 4 TON, 4 MTR","d2":null,"po":"RS0311","qty":2,"eta":"2026-09-21","rc":"Full-Received"},
+{"pr":"000091","d1":"WEBBING SLING 5 TON, 6 MTR","d2":null,"po":"RS0311","qty":2,"eta":"2026-09-21","rc":"Full-Received"},
+{"pr":"000093","d1":"PLAT BESI 8 MM","d2":null,"po":"RS0275","qty":2,"eta":"2026-09-22","rc":"Full-Received"},
+{"pr":"000093","d1":"PLAT BESI 10 MM","d2":null,"po":"RS0275","qty":2,"eta":"2026-09-22","rc":"Full-Received"},
+{"pr":"000093","d1":"PLAT BESI 20 MM","d2":null,"po":"RS0275","qty":2,"eta":"2026-09-22","rc":"Full-Received"},
+{"pr":"000095","d1":"FREIGHT COST PIPING HEX4039","d2":null,"po":"RS0246","qty":0,"eta":"2026-09-27","rc":"None-Received"},
+{"pr":"000096","d1":"PIPA BESI 3/4\" UNTUK CONGKEL TRACK","d2":null,"po":"RS0333","qty":4,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000097","d1":"Heavy Duty Jack Stand 3 Ton","d2":"Tekiro","po":"RS0410","qty":4,"eta":"2026-10-22","rc":"Full-Received"},
+{"pr":"000097","d1":"Heavy Duty Jack Stand 6 Ton","d2":"FATOOLS","po":"RS0410","qty":4,"eta":"2026-10-22","rc":"Full-Received"},
+{"pr":"000097","d1":"Digital Vernier Caliper","d2":"WIPRO","po":"RS0456","qty":4,"eta":"2026-10-10","rc":"Full-Received"},
+{"pr":"000097","d1":"Kabel Roll 30 Meter","d2":"Krisbow KabelRoll 30 Meter","po":"RS0429","qty":2,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000097","d1":"HD Battery Wire 440/012 25 ft (Red)","d2":null,"po":"RS0429","qty":2,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000097","d1":"HD Battery Wire 440/012 25 ft (Black)","d2":null,"po":"RS0429","qty":2,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000098","d1":"Webbing Sling Belt 3 Ton \u00d7 5 Meter","d2":"Flat Webbing Sling","po":"RS0410","qty":1,"eta":"2026-10-22","rc":"Full-Received"},
+{"pr":"000098","d1":"Webbing Sling Belt 3 Ton \u00d7 3 Meter","d2":"Flat Webbing Sling","po":"RS0410","qty":1,"eta":"2026-10-22","rc":"Full-Received"},
+{"pr":"000099","d1":"Radial Tire Repair Patch 110 TL","d2":"REMA TIP TOP","po":"RS0440","qty":3,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000099","d1":"Radial Tire Repair Patch 120 TL","d2":"REMA TIP TOP","po":"RS0440","qty":3,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000099","d1":"Radial Tire Repair Patch 140 TL","d2":"RAD 140 TL","po":"RS0440","qty":3,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000099","d1":"Heavy-Duty Lock Ring Tool","d2":"HALTEC","po":"RS0459","qty":4,"eta":"2026-10-10","rc":"Full-Received"},
+{"pr":"000100","d1":"Set Tools SCANIA SDP3 VCI3","d2":"PN : 99430","po":"RS0430","qty":1,"eta":"2026-10-16","rc":"Full-Received"},
+{"pr":"000101","d1":"TOOLS SET KENEDY","d2":"SOCKET 3/4\" & 1\"","po":"RS0287","qty":19,"eta":"2026-10-16","rc":"Partial-Received"},
+{"pr":"000102","d1":"PIPA HDPE 2\" PE100 PN10 100M/ROLL","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000103","d1":"PIPA HDPE 2\" PE100 PN10","d2":"100 METER / ROLL","po":"RS0333","qty":5,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"SAMBUNGAN T HDPE 2\"","d2":null,"po":"RS0333","qty":7,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"SAMBUNGAN ELBOW HDPE 2 INCH","d2":null,"po":"RS0333","qty":7,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"ADAPTOR HDPE 2 INCH","d2":null,"po":"RS0333","qty":5,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"REDUCER 2 INCH TO 1 INCH","d2":null,"po":"RS0333","qty":5,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"GATE VALVE 2 INCH","d2":null,"po":"RS0334","qty":5,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"COUPLER, FITTING HDPE 2 INCH","d2":null,"po":"RS0333","qty":5,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"FLANGE GASKET BOLT 1 SET FOR HDPE 2 INCH","d2":null,"po":"RS0334","qty":7,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"ELECTRIC PUMP + MOTOR PUMP 5.5 KW","d2":"7.5 HP , 3 PHASE","po":"RS0412","qty":1,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000103","d1":"KABEL ELECTRIC NYY 4X6 MM","d2":null,"po":"RS0349","qty":5000,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"MCCB 63A SCHNEIDER","d2":null,"po":"RS0349","qty":1,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"CABLE LUG","d2":null,"po":"RS0349","qty":10,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"GLAND CABLE FOR CABLE NYY 4X6","d2":null,"po":"RS0349","qty":5,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"GROUNDING CABLE","d2":null,"po":"RS0349","qty":3,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"CHECK VALVE 2 INCH","d2":null,"po":"RS0334","qty":2,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000103","d1":"STRAINER FOOT VALVE","d2":null,"po":"RS0333","qty":1,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000104","d1":"CAMERA DJI OSMO 360","d2":null,"po":"RS0378","qty":1,"eta":"2026-10-19","rc":"Full-Received"},
+{"pr":"000105","d1":"special transport acp to sscp","d2":"tyre 20.5R25","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000106","d1":"IRON PLATE 8MM 120CM 240CM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000106","d1":"IRON PLATE 10MM 120CM 240CM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000106","d1":"IRON PLATE 15MM 120CM 240CM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000106","d1":"IRON PLATE 20MM 120CM 240CM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000107","d1":"HEAVY DUTTY RACK(H300xW2700xD100)","d2":"#10258817 (Kode Rack) Krisbow","po":"RS0402","qty":30,"eta":"2026-10-12","rc":"Full-Received"},
+{"pr":"000107","d1":"WHITE BOARD 120 CM X 240 CM","d2":null,"po":"RS0403","qty":1,"eta":"2026-10-12","rc":"Full-Received"},
+{"pr":"000111","d1":"SPECIAL TRANSPORT FROM BJM TO SSCP","d2":null,"po":"RS0361","qty":0,"eta":"2026-09-27","rc":"Full-Received"},
+{"pr":"000112","d1":"IRON BORDES PLATE 5MM X 120CM X 240CM","d2":"(Bercorak)","po":"RS0366","qty":8,"eta":"2026-10-06","rc":"Full-Received"},
+{"pr":"000112","d1":"IRON PLAIN PLATE 5MM X 120CM X 240CM","d2":"(Tidak Bercorak)","po":"RS0366","qty":25,"eta":"2026-10-06","rc":"Full-Received"},
+{"pr":"000113","d1":"Hex Key 17 mm","d2":"Kunci L 17 mm Tekiro","po":"RS0358","qty":3,"eta":"2026-09-28","rc":"Full-Received"},
+{"pr":"000113","d1":"Hex Key 19 mm","d2":"Kunci L 19 mm Tekiro","po":"RS0358","qty":3,"eta":"2026-09-28","rc":"Full-Received"},
+{"pr":"000113","d1":"Hex Key 22 mm","d2":"Kunci L 22 mm Tekiro","po":"RS0358","qty":3,"eta":"2026-09-28","rc":"Full-Received"},
+{"pr":"000113","d1":"Hex Key 24 mm","d2":"Kunci L 24 mm Tekiro","po":"RS0358","qty":3,"eta":"2026-09-28","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 1/4 inch (5 - 60 Nm)","d2":"Jonnesway / Tekiro","po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 1/2 inch (50 - 350 Lbft)","d2":"Sata / King Tony / Jonnesway","po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 3/4 inch (100 - 600 Lbft)","d2":null,"po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 3/4 inch (200 - 800 Nm)","d2":null,"po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 1 inch (500 - 1500 Lbft)","d2":null,"po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 1/2 inch (10 - 150 N.m)","d2":null,"po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 3/4 inch (100 - 600 N.m)","d2":null,"po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000114","d1":"Torque Wrench 1 inch (480 - 940 Nm)","d2":null,"po":"RS0424","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 30 PT 6","d2":null,"po":"RS0452","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 30 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 32 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"None-Received"},
+{"pr":"000115","d1":"Soket 32 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 33 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 34 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"None-Received"},
+{"pr":"000115","d1":"Soket 36 PT 6","d2":null,"po":"RS0452","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 36 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 38 PT 6","d2":null,"po":"RS0452","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 38 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 41 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"None-Received"},
+{"pr":"000115","d1":"Soket 41 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 42 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 46 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"None-Received"},
+{"pr":"000115","d1":"Soket 46 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 50 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"None-Received"},
+{"pr":"000115","d1":"Soket 50 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 55 PT 6","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000115","d1":"Soket 55 PT 12","d2":null,"po":"RS0455","qty":1,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000116","d1":"Xiomi Redmi Note 14PRO5G RAM 8 + ROM 256","d2":"Phone For Base Control (Dispatcher)","po":"RS1362","qty":2,"eta":"2026-12-06","rc":"None-Received"},
+{"pr":"000116","d1":"Nomer Kartu Telkomsel","d2":null,"po":"RS1362","qty":2,"eta":"2026-12-06","rc":"None-Received"},
+{"pr":"000117","d1":"Lampu Sorot / kerja Portable 30W Outdoor","d2":null,"po":"RS0652","qty":10,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000117","d1":"Fatools Rechargeable COB LED Work Lamp","d2":null,"po":"RS0567","qty":6,"eta":"2026-10-21","rc":"Full-Received"},
+{"pr":"000117","d1":"Cable Roll 50 Meter","d2":null,"po":"RS0429","qty":4,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000117","d1":"Headlamp LED for worker","d2":null,"po":"RS0567","qty":20,"eta":"2026-10-29","rc":"Full-Received"},
+{"pr":"000117","d1":"Tools Spring Balancer","d2":null,"po":"RS0461","qty":3,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000118","d1":"Tools Charging N2 Susp HD","d2":null,"po":"RS0392","qty":1,"eta":"2026-10-16","rc":"Full-Received"},
+{"pr":"000118","d1":"Tools Manifold (Charging Freon AC)","d2":null,"po":"RS0497","qty":2,"eta":"2026-10-19","rc":"Full-Received"},
+{"pr":"000119","d1":"Pump Diaphragm 3/4\"","d2":null,"po":"RS0433","qty":2,"eta":"2026-10-22","rc":"Full-Received"},
+{"pr":"000119","d1":"Digital Press Gauge Set","d2":null,"po":"RS0712","qty":1,"eta":"2026-11-27","rc":"None-Received"},
+{"pr":"000120","d1":"TOOLS RECHARGE FSS","d2":null,"po":"RS0529","qty":1,"eta":"2026-10-25","rc":"Full-Received"},
+{"pr":"000121","d1":"ORING KIT AC","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000122","d1":"GEMBOK TOOLBOX UK 30MM","d2":null,"po":"RS0363","qty":20,"eta":"2026-09-24","rc":"Full-Received"},
+{"pr":"000123","d1":"Sertifikasi Compressor Tyre Truck LT3049","d2":null,"po":"RS0375","qty":0,"eta":"2026-09-30","rc":"None-Received"},
+{"pr":"000123","d1":"Sertifikasi Compressor Weld Truck LT3047","d2":null,"po":"RS0375","qty":0,"eta":"2026-09-30","rc":"None-Received"},
+{"pr":"000123","d1":"Sertifikasi Compressor ST1141","d2":null,"po":"RS0375","qty":0,"eta":"2026-09-30","rc":"None-Received"},
+{"pr":"000123","d1":"Sertifikasi Compressor ST1139","d2":null,"po":"RS0375","qty":0,"eta":"2026-09-30","rc":"None-Received"},
+{"pr":"000124","d1":"IRON PLAIN PLATE 2MM X 120CM X 240CM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000125","d1":"MATERIAL REPAIR ALTENATOR","d2":null,"po":"RS0368","qty":1,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000125","d1":"JASA REPAIR","d2":null,"po":"RS0369","qty":0,"eta":"2026-09-25","rc":"Full-Received"},
+{"pr":"000126","d1":"PLATE MILD STEEL 8MM X 120CM X 240CM","d2":null,"po":"RS1233","qty":4,"eta":"2026-11-30","rc":"Full-Received"},
+{"pr":"000126","d1":"SHACKLE 25 TON","d2":"Include Sertifikat","po":"RS0401","qty":4,"eta":"2026-10-05","rc":"Full-Received"},
+{"pr":"000126","d1":"CHAIN LIFTING 10MM X 6METER 4 LEGS","d2":"Include Sertifikat","po":"RS0401","qty":1,"eta":"2026-10-05","rc":"Full-Received"},
+{"pr":"000126","d1":"LIFTING CLAMP 2 TON","d2":"Include Sertifikat","po":"RS0401","qty":4,"eta":"2026-10-05","rc":"Full-Received"},
+{"pr":"000127","d1":"KIPAS ANGIN BESI TORNADO (DINDING)","d2":null,"po":"RS0564","qty":2,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000127","d1":"KARPET PANJANG POLOS BIRU","d2":null,"po":"RS0564","qty":6,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000127","d1":"VACUUM CLEANER 15 LITER KRISBOW","d2":null,"po":"RS0564","qty":1,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000127","d1":"SAPU LIDI HEAVY DUTTY","d2":null,"po":"RS0564","qty":4,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000127","d1":"KEMOCHENG LANGIT-LANGIT PANJANG 3 METER","d2":null,"po":"RS0564","qty":1,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000127","d1":"KEMOCHENG MICROFIBER","d2":null,"po":"RS0564","qty":4,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000127","d1":"GORDEN ALUMUNIUM VENETIAN BLIND 90X200CM","d2":null,"po":"RS0564","qty":10,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000127","d1":"BAK SAMPAH RUANGAN UKURAN SEDANG","d2":null,"po":"RS0564","qty":3,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000128","d1":"Handle Socket 1 Inch","d2":null,"po":"RS0431","qty":2,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000128","d1":"Extension Bar for handle 1 Inch","d2":"Set Long 4\", 8\", 16\"","po":"RS0431","qty":2,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000128","d1":"Handle Socket 3/4 Inch","d2":null,"po":"RS0432","qty":2,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000128","d1":"Extension Bar for handle 3/4 Inch","d2":"Set Long 4\", 8\", 16\"","po":"RS0432","qty":2,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000129","d1":"COST MATERIAL GOODS","d2":null,"po":"RS0380","qty":1,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000129","d1":"COST LABOUR","d2":null,"po":"RS0381","qty":0,"eta":"2026-10-18","rc":"Full-Received"},
+{"pr":"000130","d1":"PIPE STEEL DIAMETER 5 INCH TEBAL 6MM","d2":"ELBOW 2 EA","po":"RS0426","qty":2,"eta":"2026-10-09","rc":"Full-Received"},
+{"pr":"000130","d1":"ELBOW PIPA 2PCS","d2":null,"po":"RS0426","qty":2,"eta":"2026-10-09","rc":"Full-Received"},
+{"pr":"000131","d1":"Large Bore Swivel Gauge Recalibrate","d2":"Haltec (Model: GA-255S-RCL)","po":"RS0520","qty":3,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000131","d1":"Truck Tread Depth Gauge","d2":"Haltec (Model: GA-255S-RCL)","po":"RS0521","qty":3,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000131","d1":"Pressure Check Gauge (200 PSI)","d2":null,"po":"RS0521","qty":5,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000131","d1":"Kunci Filter Tekiro 9\"","d2":null,"po":"RS0521","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000131","d1":"Multimeter Digital","d2":"DIGITAL MULTIMETER FLUKE 179 (DMM)","po":"RS0521","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000132","d1":"Transportation For Team Pionir","d2":null,"po":"RS0394","qty":1,"eta":"2026-10-02","rc":"None-Received"},
+{"pr":"000137","d1":"Sertifikasi Jack Stand Workshop qty 8 EA","d2":null,"po":"RS0423","qty":0,"eta":"2026-10-09","rc":"None-Received"},
+{"pr":"000138","d1":"TEKIRO Bit Socket Set SC-SE0602 6PT","d2":"3/4inch 19-50mm 1set","po":"RS0409","qty":1,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000138","d1":"TEKIRO Bit Socket Set SC-SE0603 12PT","d2":"3/4inch 19-50mm 1set","po":"RS0409","qty":1,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000138","d1":"Soket 55 PT 6 (3/4 Inch)","d2":null,"po":"RS0409","qty":1,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000138","d1":"Soket 55 PT 12 (3/4 Inch)","d2":null,"po":"RS0409","qty":1,"eta":"2026-10-02","rc":"Full-Received"},
+{"pr":"000139","d1":"VALVE CORE KIT","d2":null,"po":"RS0914","qty":3,"eta":"2026-11-19","rc":"None-Received"},
+{"pr":"000140","d1":"Alat Flushing Tool Kit Ac Mobil","d2":"Manometer Pembersih Saluran Pipa","po":"RS0450","qty":2,"eta":"2026-10-15","rc":"Full-Received"},
+{"pr":"000142","d1":"MESIN PRESS FILTER","d2":null,"po":"RS0983","qty":1,"eta":"2026-12-09","rc":"None-Received"},
+{"pr":"000142","d1":"PLASTIC JOLLY BOX NO.2","d2":null,"po":"RS0516","qty":100,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000142","d1":"PLACTIC JOLLY BOX NO.4","d2":null,"po":"RS0516","qty":150,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000142","d1":"PLASTIC JOLLY BOX NO.5","d2":null,"po":"RS0516","qty":150,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000142","d1":"LEMARI ARSIP DOCUMENT","d2":null,"po":"RS0516","qty":1,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000142","d1":"KULKAS 1 PINTU POLYTRON METALIC","d2":"SERIES PRB 177TY","po":"RS0516","qty":1,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000143","d1":"PLATE RAEX HARDOX 25 X 6000 X 1800","d2":null,"po":"RS0473","qty":4,"eta":"2026-10-12","rc":"Full-Received"},
+{"pr":"000145","d1":"TEKIRO 3/4\" DR. OFFSET HANDLE 20\"","d2":null,"po":"RS0570","qty":2,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000145","d1":"Kunci Filter Oli Brand FATOOLS 14 inch","d2":null,"po":"RS0522","qty":5,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000145","d1":"Kunci Filter Oli Brand FATOOLS 16 inch","d2":"SATA","po":"RS0765","qty":5,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000145","d1":"Snap Ring Pliers Set 4 pcs (7 Inch)","d2":"SNAP RING 7 INCH (ES) (EB) (IS) (IB)","po":"RS0570","qty":2,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000145","d1":"KRISBOW LADDER 2 STEP","d2":null,"po":"RS0523","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000145","d1":"KRISBOW LADDER 3 STEP","d2":null,"po":"RS0570","qty":2,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000145","d1":"KRISBOW TROLLI HAND PALLET 2 TON","d2":null,"po":"RS0570","qty":2,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000145","d1":"KRISBOW TROLLI HAND PALLET 3 TON","d2":null,"po":"RS0570","qty":1,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000145","d1":"Ukuran set: M3, M4, M5, M6, M8, M10, M12","d2":null,"po":"RS0522","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000145","d1":"Tekiro Screw Extractor Set 6 Pcs","d2":"SD-EX0926","po":"RS0570","qty":4,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000146","d1":"Tespen DC Tekiro Auto Voltage","d2":"TEKIRO AU-VT1061","po":"RS0525","qty":5,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000146","d1":"MULTIMETER FLUKE 179 TRUE-RMS","d2":null,"po":"RS0525","qty":4,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000146","d1":"Digital Clamp Meter Kyoritsu 2007R","d2":null,"po":"RS0522","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000146","d1":"Tools Manifold (Charging Freon AC)","d2":"Value (VMG-2-R22-B)","po":"RS0522","qty":3,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000146","d1":"MAKITA Vacuum Pump AC Portable","d2":"DVP181ZK 4 CFM 18V LXT","po":"RS0525","qty":1,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000146","d1":"Krisbow High Pressure Cleaner 35 Bar","d2":"HIGH PRESSURE CLEANER AC FRHPE35","po":"RS0525","qty":3,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000146","d1":"Vintage Air Hydra HOSE CRIMPER","d2":"Alat Press Set Hose AC","po":"RS0525","qty":2,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000146","d1":"PARAGON TIMAH SOLDER DIAMETER 0,8MM","d2":"PANJANG 10 METER","po":"RS0525","qty":4,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000146","d1":"Solder Listrik Tekiro EL-SD1771","d2":null,"po":"RS0522","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000146","d1":"Battery Hydraulic Crimping Pliers","d2":"ZYM-300H 16-300mm Lithium Tang","po":"RS0522","qty":2,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000146","d1":"TUBTAP 20-10 Tang Crimping","d2":null,"po":"RS0523","qty":3,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000146","d1":"Deutsch DT Series Connector KIT","d2":null,"po":"RS0523","qty":3,"eta":"2026-10-23","rc":"Full-Received"},
+{"pr":"000147","d1":"Tools Oil Check Dino-Lite AF3113T","d2":null,"po":"RS0525","qty":1,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000148","d1":"PLAT SIKU L TEBAL 5mm LEBAR 12,5mm","d2":null,"po":"RS0626","qty":10,"eta":"2026-10-31","rc":"Full-Received"},
+{"pr":"000148","d1":"PIPA HANDRAIL 1\" TEBAL 3mm","d2":null,"po":"RS0626","qty":10,"eta":"2026-10-31","rc":"Full-Received"},
+{"pr":"000152","d1":"Plat Kapal 16mmx1500x6000","d2":null,"po":"RS0473","qty":2,"eta":"2026-10-12","rc":"Full-Received"},
+{"pr":"000153","d1":"Pipa Besi 2\"","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000153","d1":"Plat Besi 10 mm x 240 mm x 120 mm","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000153","d1":"Elbow 2\"","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000153","d1":"Oxygen","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000153","d1":"Acetylene","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000153","d1":"Kawat Las LB52U Diameter 3.2 mm","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000157","d1":"BESI UNP 25 90 X 9MM X 13MM X 6METER","d2":null,"po":"RS0518","qty":3,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000157","d1":"PIPA HOLLOW 6 METER 100X100X5MM","d2":null,"po":"RS0572","qty":6,"eta":"2026-10-26","rc":"None-Received"},
+{"pr":"000157","d1":"BESI UNP 15 75 X 6MM X 6 METER","d2":null,"po":"RS0572","qty":12,"eta":"2026-10-26","rc":"None-Received"},
+{"pr":"000157","d1":"PIPA HOLLOW 50X50X5MM 6 METER","d2":null,"po":"RS0519","qty":6,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000157","d1":"PLATE 5MMX1200X2400 SS400","d2":null,"po":"RS0519","qty":1,"eta":"2026-10-20","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci inggris TEKIRO 8\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci inggris TEKIRO 10\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci inggris TEKIRO 12\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci Pipa TEKIRO 12\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci Pipa TEKIRO 14\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci Pipa TEKIRO 18\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci Pipa TEKIRO 24\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Kunci Pipa TEKIRO 36\"","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"AC Digital Clamp meter 600A","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Quick Coupler Set R134a (VHF-SA)","d2":null,"po":"RS0586","qty":4,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Tools Manifold (Charging Freon AC)","d2":null,"po":"RS0586","qty":1,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"High Pressure MAKITA DHW180Z01 18V LXT 3","d2":null,"po":"RS0654","qty":3,"eta":"2026-11-04","rc":"Full-Received"},
+{"pr":"000158","d1":"Wire Rope Sling 1 Ton x 5 Meter, Single","d2":null,"po":"RS0650","qty":1,"eta":"2026-11-07","rc":"Full-Received"},
+{"pr":"000158","d1":"Bow Shackle / Omega Shackle WLL 4-4,75 T","d2":null,"po":"RS0586","qty":4,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"Wire Rope Sling 3 Ton x 6 Meter","d2":"Single Leg, Eye & Thimble","po":"RS0650","qty":1,"eta":"2026-11-07","rc":"Full-Received"},
+{"pr":"000158","d1":"Makita Cordless Baterai Cleaner Pressure","d2":null,"po":"RS0689","qty":1,"eta":"2026-11-11","rc":"Full-Received"},
+{"pr":"000158","d1":"Diameter: 1\" / 25 mm,","d2":"Panjang Stick : -+ 120 mm,","po":"RS0654","qty":8,"eta":"2026-11-04","rc":"Full-Received"},
+{"pr":"000158","d1":"Sarung Tangan Listrik","d2":null,"po":"RS0651","qty":5,"eta":"2026-11-07","rc":"None-Received"},
+{"pr":"000158","d1":"Padlock 70 mm leher Panjang","d2":null,"po":"RS0586","qty":20,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000158","d1":"SOUNDING STICK OLI 2 METER","d2":null,"po":"RS0654","qty":2,"eta":"2026-11-04","rc":"Full-Received"},
+{"pr":"000158","d1":"PASTA SOUNDING OLI","d2":null,"po":"RS0586","qty":4,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000159","d1":"HOSE REEL,","d2":"REEL MASTER HEAVY DUTY 3/4\" NPT","po":"RS0587","qty":1,"eta":"2026-10-30","rc":"None-Received"},
+{"pr":"000161","d1":"Tambahan Sertifikasi Jack Stand","d2":"Sertifikasi Compressor Workshop","po":"RS0636","qty":0,"eta":"2026-10-28","rc":"None-Received"},
+{"pr":"000162","d1":"FATOOLS 87 PC SRN Tool Set with Tool Box","d2":null,"po":"RS0651","qty":10,"eta":"2026-11-07","rc":"Full-Received"},
+{"pr":"000162","d1":"TEKIRO HAND TAP M30 X 3.5","d2":null,"po":"RS0586","qty":3,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000162","d1":"TEKIRO Tap and Dies Set 40 Pcs","d2":null,"po":"RS0586","qty":2,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000162","d1":"Adaptor Tekiro 3/4\" F X 1/2\" M","d2":null,"po":"RS0586","qty":2,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000163","d1":"Multimeter Black Probe","d2":null,"po":"RS0629","qty":10,"eta":"2026-11-21","rc":"Full-Received"},
+{"pr":"000163","d1":"Multimeter Red Probe","d2":null,"po":"RS0629","qty":10,"eta":"2026-11-21","rc":"Full-Received"},
+{"pr":"000164","d1":"MAIN PUMP","d2":null,"po":"RS0530","qty":1,"eta":"2026-10-14","rc":"None-Received"},
+{"pr":"000164","d1":"O-RING","d2":null,"po":"RS0530","qty":1,"eta":"2026-10-14","rc":"None-Received"},
+{"pr":"000164","d1":"O-RING","d2":null,"po":"RS0530","qty":2,"eta":"2026-10-14","rc":"None-Received"},
+{"pr":"000164","d1":"PLAIN COMPRESSION RING","d2":null,"po":"RS0530","qty":2,"eta":"2026-10-14","rc":"None-Received"},
+{"pr":"000164","d1":"CAPSCREW HEX HD M16 X 70","d2":null,"po":"RS0530","qty":4,"eta":"2026-10-14","rc":"None-Received"},
+{"pr":"000164","d1":"O-RING","d2":null,"po":"RS0530","qty":2,"eta":"2026-10-14","rc":"None-Received"},
+{"pr":"000165","d1":"BOLT & NUT TAIL GATE - GRADE 12","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000166","d1":"Container 20ft Gp Office Type C","d2":null,"po":"RS1018","qty":1,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000167","d1":"REBUILD & LINE BORING TRACK FRAME","d2":null,"po":"RS0541","qty":0,"eta":"2026-11-04","rc":"None-Received"},
+{"pr":"000168","d1":"GAUGE PRESSURE, DIAL INDICATING","d2":"KOMATSU PC1250-8","po":"RS0609","qty":3,"eta":"2026-10-28","rc":"Full-Received"},
+{"pr":"000168","d1":"HOSE KOMATSU PC1250-8","d2":null,"po":"RS0609","qty":3,"eta":"2026-10-28","rc":"Full-Received"},
+{"pr":"000168","d1":"HOSE KOMATSU PC1250-8","d2":null,"po":"RS0609","qty":3,"eta":"2026-10-28","rc":"Full-Received"},
+{"pr":"000169","d1":"MATERIAL REPAIR STARTING MOTOR","d2":null,"po":"RS0554","qty":1,"eta":"2026-10-21","rc":"Full-Received"},
+{"pr":"000169","d1":"JASA REPAIR","d2":null,"po":"RS0555","qty":0,"eta":"2026-10-21","rc":"Full-Received"},
+{"pr":"000170","d1":"MATERIAL REPAIR STARTING MOTOR","d2":null,"po":"RS0556","qty":1,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000170","d1":"JASA REPAIR","d2":null,"po":"RS0557","qty":0,"eta":"2026-10-21","rc":"Full-Received"},
+{"pr":"000171","d1":"MATERIAL REPAIR STARTING MOTOR","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000171","d1":"JASA REPAIR","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000172","d1":"MATERIAL REPAIR STARTING MOTOR","d2":null,"po":"RS0558","qty":1,"eta":"2026-10-21","rc":"Full-Received"},
+{"pr":"000172","d1":"JASA REPAIR","d2":null,"po":"RS0559","qty":0,"eta":"2026-10-21","rc":"Full-Received"},
+{"pr":"000173","d1":"MATERIAL REPAIR STARTING MOTOR","d2":null,"po":"RS0560","qty":1,"eta":"2026-10-14","rc":"Full-Received"},
+{"pr":"000173","d1":"JASA REPAIR","d2":null,"po":"RS0561","qty":0,"eta":"2026-10-21","rc":"Full-Received"},
+{"pr":"000174","d1":"GEMBOK KECIL","d2":null,"po":"RS0647","qty":20,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000174","d1":"KUNCI GEMBOK 70MM LEHER PANJANG","d2":null,"po":"RS0648","qty":20,"eta":"2026-11-03","rc":"Full-Received"},
+{"pr":"000174","d1":"SIKAT PEL LANTAI (BERTONGKAT)","d2":null,"po":"RS0647","qty":5,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000174","d1":"SIKAT PEL LANTAI (TANPA TONGKAT)","d2":null,"po":"RS0647","qty":5,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000174","d1":"SCRAP BESAR","d2":null,"po":"RS0647","qty":5,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000175","d1":"MATERIAL REPAIR STARTING MOTOR","d2":null,"po":"RS0590","qty":1,"eta":"2026-10-29","rc":"None-Received"},
+{"pr":"000175","d1":"JASA REPAIR","d2":null,"po":"RS0591","qty":0,"eta":"2026-10-29","rc":"None-Received"},
+{"pr":"000176","d1":"MATERIAL REPAIR STARTING MOTOR","d2":null,"po":"RS0592","qty":1,"eta":"2026-10-29","rc":"None-Received"},
+{"pr":"000176","d1":"JASA REPAIR","d2":null,"po":"RS0593","qty":0,"eta":"2026-10-29","rc":"None-Received"},
+{"pr":"000177","d1":"JASA REPAIR AFTER COOLER","d2":null,"po":"RS0589","qty":0,"eta":"2026-11-01","rc":"Full-Received"},
+{"pr":"000178","d1":"Cummins INLINE 7 Adapter Kit #5299899","d2":null,"po":"RS0645","qty":1,"eta":"2026-11-22","rc":"None-Received"},
+{"pr":"000180","d1":"HYDRAULIC JACK ST-80 (GLOMINPRO)","d2":null,"po":"RS0653","qty":1,"eta":"2026-11-03","rc":"Full-Received"},
+{"pr":"000182","d1":"AIR FREIGHT SOLENOID BOOM UP & DOWN","d2":null,"po":"RS0575","qty":0,"eta":"2026-10-22","rc":"None-Received"},
+{"pr":"000183","d1":"LABOR COST PACKAGE","d2":"2 Mech x Rp382.000 x 6,5 hours","po":"RS0577","qty":0,"eta":"2026-10-20","rc":"None-Received"},
+{"pr":"000183","d1":"TRANSPORTATION","d2":"8.000 x 460 KM","po":"RS0577","qty":0,"eta":"2026-10-20","rc":"None-Received"},
+{"pr":"000183","d1":"CONSUMMABLE","d2":null,"po":"RS0577","qty":0,"eta":"2026-10-20","rc":"None-Received"},
+{"pr":"000184","d1":"Penggaris besi siku","d2":"INSIZE 2275-300, try square 300 mm","po":"RS0763","qty":2,"eta":"2026-11-11","rc":"Full-Received"},
+{"pr":"000184","d1":"TEKIRO Measuring tape 5 m","d2":null,"po":"RS0764","qty":2,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000184","d1":"TEKIRO GT-SC1276 scrapper 10 x 3 cm","d2":null,"po":"RS0763","qty":2,"eta":"2026-11-11","rc":"Full-Received"},
+{"pr":"000184","d1":"WIPRO OUTSIDE CALIPER 18\"","d2":null,"po":"RS0764","qty":2,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000184","d1":"WIPRO OUTSIDE CALIPER 15\"","d2":null,"po":"RS0764","qty":2,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000184","d1":"Caterpillar Ultrasonic thickness gauge","d2":null,"po":"RS0629","qty":1,"eta":"2026-11-21","rc":"None-Received"},
+{"pr":"000184","d1":"Caterpillar Probe/transducer","d2":null,"po":"RS0629","qty":1,"eta":"2026-11-21","rc":"Full-Received"},
+{"pr":"000184","d1":"Caterpillar Couplant","d2":"ultrasonic thickness gauge","po":"RS0629","qty":3,"eta":"2026-11-21","rc":"Full-Received"},
+{"pr":"000184","d1":"Caterpillar Depth Gauge 423-0483","d2":null,"po":"RS0629","qty":1,"eta":"2026-11-21","rc":"None-Received"},
+{"pr":"000185","d1":"Enerpac Hydraulic Lifting Set MLP10","d2":"(P-392, HC7206, HF-100, G2535L, GA-3","po":"RS1107","qty":1,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000185","d1":"Enerpac RSM50","d2":null,"po":"RS1107","qty":1,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000186","d1":"TEKIRO Mechanic Tool Set 66 PCS, ST-TB16","d2":null,"po":"RS0647","qty":5,"eta":"2026-11-03","rc":"Full-Received"},
+{"pr":"000186","d1":"6V-7830: Tetra Gauge Tool","d2":null,"po":"RS0633","qty":1,"eta":"2026-11-03","rc":"Full-Received"},
+{"pr":"000186","d1":"DEUTSCH DTP CRIMPER TOOL","d2":"IWISS HD-0812D","po":"RS0656","qty":5,"eta":"2026-11-04","rc":"Full-Received"},
+{"pr":"000187","d1":"Power Bank Heavy Duty Jump Starter Type","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000188","d1":"YAMADA - High Pressure Grease Gun","d2":"nozzle grease gun CNP-2 swivel joint","po":"RS0653","qty":4,"eta":"2026-11-03","rc":"Full-Received"},
+{"pr":"000189","d1":"Makita Cordless Baterai","d2":"High Pressure Cleaner MAKITA HW001GT201","po":"RS0649","qty":1,"eta":"2026-11-07","rc":"Full-Received"},
+{"pr":"000189","d1":"Portasol SuperPro 125 Gas Soldering","d2":"Gas Soldering Iron Kit","po":"RS0646","qty":2,"eta":"2026-11-06","rc":"Full-Received"},
+{"pr":"000189","d1":"Gas Portable Kaleng HI-COOK 230 gr","d2":null,"po":"RS0646","qty":4,"eta":"2026-11-06","rc":"None-Received"},
+{"pr":"000189","d1":"Gold Pin Contact Male","d2":null,"po":"RS0690","qty":300,"eta":"2026-11-11","rc":"Full-Received"},
+{"pr":"000189","d1":"Gold Socket Contact Female","d2":null,"po":"RS0690","qty":300,"eta":"2026-11-11","rc":"Full-Received"},
+{"pr":"000192","d1":"Kunci Ring Pas Startools 46mm","d2":null,"po":"RS0726","qty":5,"eta":"2026-11-08","rc":"Full-Received"},
+{"pr":"000192","d1":"Startools KUNCI INGGRIS 24 INCH","d2":"WR-AD0286","po":"RS0726","qty":2,"eta":"2026-11-08","rc":"Full-Received"},
+{"pr":"000192","d1":"Truck Tire Tread Depth Gauge","d2":"HALTEC N-1420H","po":"RS0726","qty":4,"eta":"2026-11-08","rc":"Full-Received"},
+{"pr":"000193","d1":"UNP UKURAN 10X5 TEBAL 3 MM (KANAL U)","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000194","d1":"REPAIR BUCKET R9200","d2":"NO QUOTATION : 226116 / 029","po":"RS0778","qty":0,"eta":"2026-11-04","rc":"Full-Received"},
+{"pr":"000196","d1":"REPLACEMENT BEARING BLOCK","d2":"No Quotation : 227096/029","po":"RS0662","qty":0,"eta":"2026-11-04","rc":"None-Received"},
+{"pr":"000196","d1":"BUSHING & GREASE SYSTEM","d2":"No Quotation : 227096/029","po":"RS0662","qty":0,"eta":"2026-11-04","rc":"None-Received"},
+{"pr":"000199","d1":"Air Impact Wrench 1\" Ingersoll Rand","d2":"IR631L","po":"RS0785","qty":2,"eta":"2026-11-11","rc":"None-Received"},
+{"pr":"000199","d1":"Deep Impact Socket 32 mm,","d2":"Drive 1\", panjang 90 mm","po":"RS0762","qty":2,"eta":"2026-11-10","rc":"None-Received"},
+{"pr":"000199","d1":"Deep Impact Socket 33 mm,","d2":"Drive 1\", panjang 90 mm","po":"RS0762","qty":2,"eta":"2026-11-10","rc":"Partial-Received"},
+{"pr":"000200","d1":"Kyoritsu Insulation Tester 3005A","d2":null,"po":"RS0762","qty":1,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000200","d1":"Fuse Holder Blade","d2":null,"po":"RS0762","qty":50,"eta":"2026-11-10","rc":"Partial-Received"},
+{"pr":"000200","d1":"Krisbow American Bench Vise Ragum","d2":null,"po":"RS0762","qty":2,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000201","d1":"STIKER HIJAU FOR STIKER NO LAMBUNG","d2":null,"po":"RS0761","qty":3,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000201","d1":"STIKER PUTIH FOR STIKER NO LAMBUNG","d2":null,"po":"RS0761","qty":3,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000201","d1":"STIKER HITAM FOR STIKER NO LAMBUNG","d2":null,"po":"RS0761","qty":3,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000201","d1":"STIKER KUNING FOR STIKER NO LAMBUNG","d2":null,"po":"RS0761","qty":3,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000202","d1":"Genius Socket 30 mm, 3/4\", 6 Point","d2":"625230","po":"RS0825","qty":4,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Genius Socket 30 mm, 3/4\", 12 Point","d2":"635230","po":"RS0825","qty":4,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Bahco Slogging Wrench 36 mm","d2":"7444SG-M-36","po":"RS0827","qty":3,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Bahco Slogging Wrench 38 mm","d2":"7444SG-M-38","po":"RS0826","qty":3,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Bahco Slogging Wrench 41 mm","d2":"7444SG-M-41","po":"RS0825","qty":3,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Bahco Slogging Wrench 46 mm","d2":"7444SG-M-46","po":"RS0825","qty":3,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Tekiro Combination Wrench 36 mm","d2":"WR-CO0030","po":"RS0825","qty":3,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Tekiro Combination Wrench 41 mm","d2":"WR-CO0032","po":"RS0825","qty":3,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Tekiro Combination Wrench 46 mm","d2":"WR-CO0034","po":"RS0825","qty":3,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Torque Wrench 15 kgf\u00b7m (\u00b1147 Nm)","d2":"TQ-PF0331 - 50-225 Nm","po":"RS0825","qty":2,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Torque Wrench 35 kgf\u00b7m (\u00b1343 Nm)","d2":"TQ-PF0333 - 140-560 Nm","po":"RS0825","qty":2,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000202","d1":"Lincoln Grease Control Valve 740","d2":null,"po":"RS0826","qty":2,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000203","d1":"CLAIM WARRANTY STICK CYLINDER LH LEAKING","d2":null,"po":"RS0703","qty":1,"eta":"2026-11-05","rc":"None-Received"},
+{"pr":"000204","d1":"SealFix Workshop Kit","d2":"REMA TIP TOP 5101832","po":"RS0859","qty":2,"eta":"2026-11-16","rc":"None-Received"},
+{"pr":"000204","d1":"Air Buffer, dengan chuck dan hose","d2":"REMA TIP TOP CP 871 (5172933)","po":"RS0859","qty":3,"eta":"2026-11-16","rc":"None-Received"},
+{"pr":"000204","d1":"Flexible Valve Extension, 101 mm","d2":"HALTEC 867-4","po":"RS0860","qty":30,"eta":"2026-11-15","rc":"None-Received"},
+{"pr":"000204","d1":"Ball-Shaped Chip Rasp, K18, \u00d820 mm","d2":"REMA TIP TOP 5958920","po":"RS0859","qty":6,"eta":"2026-11-16","rc":"None-Received"},
+{"pr":"000204","d1":"Special Cement BL, 4 kg tin","d2":"REMA TIP TOP 5150389","po":"RS0859","qty":4,"eta":"2026-11-16","rc":"None-Received"},
+{"pr":"000204","d1":"EON RIM 776","d2":null,"po":"RS1021","qty":2,"eta":"2026-11-28","rc":"Full-Received"},
+{"pr":"000204","d1":"EON MOUNTING 100 @18 L","d2":null,"po":"RS0861","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000204","d1":"BOLT M20\u00d7350 MM,THREAD 50 MM HEAD 32MM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000205","d1":"Rantai Galvanis 13 mm","d2":null,"po":"RS0709","qty":20,"eta":"2026-10-27","rc":"Full-Received"},
+{"pr":"000206","d1":"High Pressure Automatic Tire Inflator","d2":"HALTEC 89XHB","po":"RS1274","qty":4,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000207","d1":"COST FREIGHT GET","d2":"RS0962","po":"RS0702","qty":0,"eta":"2026-11-06","rc":"None-Received"},
+{"pr":"000208","d1":"Magnetic Roofing Socket, 8 mm, Long","d2":null,"po":"RS0825","qty":5,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000208","d1":"Magnetic Roofing Socket, 8 mm, Short","d2":null,"po":"RS0825","qty":5,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000208","d1":"Self-Drilling Screw, #8 \u00d7 16 mm","d2":null,"po":"RS0827","qty":300,"eta":"2026-11-14","rc":"None-Received"},
+{"pr":"000208","d1":"Self-Drilling Screw, #10 \u00d7 16 mm","d2":null,"po":"RS0827","qty":300,"eta":"2026-11-14","rc":"None-Received"},
+{"pr":"000208","d1":"TCT Hole Saw Set, 6 pcs","d2":null,"po":"RS0826","qty":2,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000208","d1":"DeWalt Cordless Brushless Drill Driver","d2":"DCD801N","po":"RS0827","qty":2,"eta":"2026-11-14","rc":"None-Received"},
+{"pr":"000209","d1":"COST AIRFREIGHT RS0600","d2":"PRESSURE LINE CPL","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000210","d1":"Material SS 400 THK 50 MM","d2":null,"po":"RS0739","qty":8,"eta":"2026-10-26","rc":"Full-Received"},
+{"pr":"000210","d1":"Jasa fabrikasi mounting torque rod","d2":null,"po":"RS0740","qty":0,"eta":"2026-11-05","rc":"Full-Received"},
+{"pr":"000211","d1":"Hose PARTSINDO 04-MTTX","d2":null,"po":"RS0883","qty":1,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000211","d1":"Kunci filter oli WIPRO WP1019","d2":null,"po":"RS0857","qty":3,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000211","d1":"Kunci Filter Oli Sabuk Tekiro AU-OF096","d2":null,"po":"RS0857","qty":3,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000212","d1":"TIMAH SOLDER","d2":null,"po":"RS0761","qty":5,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000214","d1":"SHACKLE 1 TON Include Sertifikat","d2":null,"po":"RS0884","qty":4,"eta":"2026-11-17","rc":"Full-Received"},
+{"pr":"000214","d1":"SHACKLE 3 TON Include Sertifikat","d2":null,"po":"RS0884","qty":4,"eta":"2026-11-17","rc":"Full-Received"},
+{"pr":"000214","d1":"SHACKLE 5 TON Include Sertifikat","d2":null,"po":"RS0884","qty":4,"eta":"2026-11-17","rc":"Full-Received"},
+{"pr":"000214","d1":"SHACKLE 10 TON Include Sertifikat","d2":null,"po":"RS0884","qty":4,"eta":"2026-11-17","rc":"Full-Received"},
+{"pr":"000214","d1":"TEKIRO Combination Wrench 36 mm","d2":null,"po":"RS0885","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000214","d1":"TEKIRO Combination Wrench 38 mm","d2":null,"po":"RS0885","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000214","d1":"TEKIRO Combination Wrench 41 mm","d2":null,"po":"RS0885","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000214","d1":"TEKIRO Combination Wrench 42 mm","d2":null,"po":"RS0885","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000214","d1":"TEKIRO Combination Wrench 46 mm","d2":null,"po":"RS0885","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000214","d1":"TEKIRO Combination Wrench 50 mm","d2":null,"po":"RS0885","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000214","d1":"TEKIRO Combination Wrench 55 mm","d2":null,"po":"RS0885","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000214","d1":"Impact Socket 42 mm, 1\" Drive","d2":"TEKIRO 42 mm, 6 Point","po":"RS0857","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000214","d1":"Impact Socket 42 mm, 3/4\" Drive","d2":"GENIUS 42 mm, 6 Point","po":"RS0857","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000214","d1":"Ratchet Handle Impact 1\" Drive","d2":"TEKIRO 1\" \u00d7 26\"","po":"RS0857","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000214","d1":"Impact Adaptor 3/4\" Female \u00d7 1\" Male","d2":"TEKIRO 3/4\" F \u00d7 1\" M","po":"RS0857","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000214","d1":"Impact Adaptor 1\" Female \u00d7 3/4\" Male","d2":"TEKIRO 1\" F \u00d7 3/4\" M","po":"RS0857","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000214","d1":"TANGGA ALUMUNIUM 3 METER","d2":null,"po":"RS0858","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000214","d1":"KRISBOW KABEL ROLL 30 METER","d2":null,"po":"RS0857","qty":2,"eta":"2026-11-15","rc":"Full-Received"},
+{"pr":"000215","d1":"STARTOOLS Toolbox 96 Pieces Tool Kit","d2":null,"po":"RS0857","qty":15,"eta":"2026-11-15","rc":"None-Received"},
+{"pr":"000216","d1":"Removable Thermal Jacket for Muffler","d2":"Panjang 220 CM","po":"RS0821","qty":5,"eta":"2026-11-08","rc":"Full-Received"},
+{"pr":"000217","d1":"MATERIAL REPAIR Cylinder Rear Suspension","d2":null,"po":"RS0750","qty":1,"eta":"2026-11-04","rc":"Full-Received"},
+{"pr":"000217","d1":"LABOUR REPAIR Cylinder Rear Suspension","d2":null,"po":"RS0751","qty":0,"eta":"2026-11-14","rc":"Full-Received"},
+{"pr":"000218","d1":"REQUEST SPECIAL TRANSPORT","d2":"IR U00204  & IR E00205","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000221","d1":"LARGE BORE EXTENSION VALVE KIT GLOMINPRO","d2":"VLH-EX-6000K","po":"RS0927","qty":200,"eta":"2026-11-20","rc":"Partial-Received"},
+{"pr":"000221","d1":"TUBE PATCHES NO 5 PN: 500 0108","d2":null,"po":"RS0928","qty":5,"eta":"2026-11-23","rc":"None-Received"},
+{"pr":"000221","d1":"O-RING TYRE HD785 PN: OR-349 HALTEC","d2":null,"po":"RS0929","qty":30,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000221","d1":"O-RING TYRE HD465 PN: OR-345T HALTEC","d2":null,"po":"RS0929","qty":5,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000221","d1":"Kenmaster Kabel Roll 50 Meter","d2":"4 lubang Kabel Rol SNI 3 X 1.5 MM","po":"RS0926","qty":2,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000222","d1":"KITS BOTTLE SAMPLE 1 LITER","d2":null,"po":"RS0753","qty":10,"eta":"2026-11-02","rc":"Full-Received"},
+{"pr":"000223","d1":"REQUEST SPECIAL TRANSPORT","d2":"GREASE TENSIONER 1 EA","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000224","d1":"Material Cylinder Front Suspension HD785","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000224","d1":"Jasa Repair Cylinder Front Suspension","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000225","d1":"REQUEST SPECIAL TRANSPORT","d2":"RS0789 RS0797","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000226","d1":"STICKER REFREKTOR PROJECT B100","d2":"BAHAN 3M610 KIWA","po":"RS0868","qty":86,"eta":"2026-11-08","rc":"Full-Received"},
+{"pr":"000226","d1":"BIAYA KIRIM VIA GRAB","d2":null,"po":"RS0868","qty":1,"eta":"2026-11-08","rc":"Full-Received"},
+{"pr":"000227","d1":"STICKER ADERCO PROJECT B100","d2":null,"po":"RS0834","qty":0,"eta":"2026-11-06","rc":"None-Received"},
+{"pr":"000228","d1":"Kit bottle sample 1 liter","d2":"include fuel analyze package B100","po":"RS0818","qty":20,"eta":"2026-11-04","rc":"Full-Received"},
+{"pr":"000229","d1":"White Board 120cm x 120cm","d2":null,"po":"RS0887","qty":1,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000229","d1":"Meteran Roll 20M","d2":null,"po":"RS0887","qty":1,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000230","d1":"KRISBOW VENTILATOR BLOWER 16 INCH","d2":null,"po":"RS0885","qty":3,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000230","d1":"Kenmaster Kabel Roll 50 Meter","d2":"Dengan penutup (cover)","po":"RS0885","qty":2,"eta":"2026-11-20","rc":"None-Received"},
+{"pr":"000230","d1":"Caster Wheel, Swivel, Red PU, Heavy Duty","d2":"tipe swivel (putar 360\u00b0), 4\" / 100 MM","po":"RS0886","qty":4,"eta":"2026-11-20","rc":"None-Received"},
+{"pr":"000230","d1":"Liebherr Vacuum Pump 60 L/min","d2":null,"po":"RS0913","qty":1,"eta":"2026-11-24","rc":"None-Received"},
+{"pr":"000231","d1":"MATERIAL REPAIR EMG STEERING","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000231","d1":"JASA REPAIR EMG STEERING MOTOR","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000232","d1":"MATERIAL REPAIR EG DAMPER BMT","d2":null,"po":"RS0873","qty":1,"eta":"2026-11-17","rc":"Full-Received"},
+{"pr":"000232","d1":"JASA REPAIR EG BMT","d2":null,"po":"RS0874","qty":0,"eta":"2026-12-01","rc":"Full-Received"},
+{"pr":"000233","d1":"WELDING & LINEBOORING BODYPIVOT","d2":null,"po":"RS0876","qty":0,"eta":"2026-12-01","rc":"None-Received"},
+{"pr":"000234","d1":"FLANGE ADAPTER PIPA HDPE","d2":null,"po":"RS1019","qty":4,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000235","d1":"Sertifikasi Alat angkat 1x Crane Truck","d2":"SANY model STC550 (HCT1111)","po":"RS0894","qty":0,"eta":"2026-11-17","rc":"None-Received"},
+{"pr":"000235","d1":"Sertifikasi Alat angkat 1x Tyre Handler","d2":"MANITOU model MT-X1440 (HTH1001)","po":"RS0894","qty":0,"eta":"2026-11-17","rc":"None-Received"},
+{"pr":"000236","d1":"TEKIRO Gunting Pipa PVC 42 mm","d2":null,"po":"RS1022","qty":10,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000236","d1":"TUBTAP Alat Pemotong Kabel Manual","d2":"Ratchet HS-325A","po":"RS1024","qty":10,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000236","d1":"KRISBOW - ENGRAVER ALAT GRAFIR","d2":"KRISBOW IRE13","po":"RS1022","qty":4,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000236","d1":"Kunci Laci Lemari Meja Drawer Lock","d2":"ELCO 138-22 (D\u00d8:19x22mm)","po":"RS1022","qty":25,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000236","d1":"Pompa Celup 2inch Tsurumi HS2.4S-53","d2":null,"po":"RS1024","qty":2,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000236","d1":"PVC Spiral Suction Hose 2 Inch","d2":"MONDEA PN: S039422712","po":"RS1023","qty":1,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000236","d1":"T-Bolt Clamp Stainless Steel","d2":"Ukuran: 2 Inch","po":"RS1022","qty":8,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000237","d1":"PR FREIGHT COST","d2":"M00226, M00225, O00222","po":"RS0880","qty":0,"eta":"2026-11-16","rc":"None-Received"},
+{"pr":"000238","d1":"PR FREIGHT COST","d2":"U00228, U00229, U00230","po":"RS0879","qty":0,"eta":"2026-11-16","rc":"Full-Received"},
+{"pr":"000239","d1":"BA 80   : 150  cm x 600 cm x 12 mm","d2":null,"po":"RS1086","qty":3,"eta":"2026-11-30","rc":"Full-Received"},
+{"pr":"000239","d1":"BA 80   : 150 cm x 600 cm x 8 mm","d2":null,"po":"RS1086","qty":3,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000239","d1":"SS 400 : 150 cm x 600 cm x 10 mm","d2":null,"po":"RS1086","qty":1,"eta":"2026-11-30","rc":"Full-Received"},
+{"pr":"000239","d1":"pipa 1\" ,Tebal 5mm est price","d2":null,"po":"RS1086","qty":5,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000240","d1":"Material SS 400 THK 50 MM","d2":null,"po":"RS0986","qty":8,"eta":"2026-11-17","rc":"None-Received"},
+{"pr":"000240","d1":"Jasa fabrikasi mounting torque rod","d2":null,"po":"RS0987","qty":0,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000241","d1":"Single Open End Wrench 55 mm","d2":"KING TONY 10F0-55P","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Double Open End Wrench 60 \u00d7 65 mm","d2":"ENDRES 0016065S","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Drive Adapter 1\" to 3/4\"","d2":"TEKIRO IS-AI0754","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Hollow Plunger Cylinder 60 Ton","d2":"ENERPAC RCH606","po":"RS1025","qty":1,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000241","d1":"Drive Adapter 3/4\" to 1/2\"","d2":"TEKIRO IS-AI0752","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Drive Adapter 1.5\" to 1\"","d2":"GENIUS 938008","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Drive Socket 1.5\" - 46 mm","d2":"GENIUS 938446","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Drive Socket 1.5\" - 50 mm","d2":"GENIUS 938450","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Drive Socket 1.5\" - 55 mm","d2":"GENIUS 938455","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Drive Socket 1.5\" - 60 mm","d2":"GENIUS 938460","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Drive Socket 1.5\" - 65 mm","d2":"GENIUS 938465","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000241","d1":"Single Open End Wrench 70 mm","d2":"KING TONY 10F0-70P","po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000242","d1":"Lockout Hasp 6 Hole","d2":"KRISBOW 10078805","po":"RS1022","qty":30,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000242","d1":"Air Filter Regulator Lubricator 1\"","d2":"XCPC XAC5010-10","po":"RS1022","qty":4,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000242","d1":"Oil Sample Vacuum Pump","d2":null,"po":"RS1024","qty":20,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000243","d1":"FREIGHT COST FOR PN 11181951","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000244","d1":"PLATE 3MM","d2":null,"po":"RS0999","qty":20,"eta":"2026-11-23","rc":"Full-Received"},
+{"pr":"000244","d1":"STEEL ANGLE BAR 50X50X5MM, LEGHT 6M","d2":null,"po":"RS0999","qty":20,"eta":"2026-11-23","rc":"Full-Received"},
+{"pr":"000245","d1":"LABOUR COST TUNE UP HEX4039 TUNE UP","d2":null,"po":"RS1044","qty":0,"eta":"2026-11-27","rc":"None-Received"},
+{"pr":"000246","d1":"FABRIKASI BOLT TRACK ROLLER PC1250","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000247","d1":"Welding & Line Boring TORQUE ROD","d2":null,"po":"RS1265","qty":0,"eta":"2026-12-12","rc":"None-Received"},
+{"pr":"000248","d1":"PASTA SOLDER","d2":null,"po":"RS0938","qty":10,"eta":"2026-11-10","rc":"Full-Received"},
+{"pr":"000249","d1":"STEEL CHECERED PLATE / PLATE BORDES","d2":"THICKNESS 10 MM","po":"RS1245","qty":10,"eta":"2026-12-04","rc":"None-Received"},
+{"pr":"000250","d1":"ESAB TRANSMIG 500I","d2":null,"po":"RS1022","qty":1,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000250","d1":"CIGWELD Rail for PlateCutter 1.8 m","d2":"338543","po":"RS1024","qty":1,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000251","d1":"Liebherr Nozzle Pipe (Grease)","d2":"PN: 7900836","po":"RS0981","qty":3,"eta":"2026-11-22","rc":"None-Received"},
+{"pr":"000251","d1":"THREE ARM TRECKER BEARING 6 INCH","d2":"TEKIRO AU-AP1055","po":"RS1022","qty":3,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000251","d1":"A/C Compressor Pulley Puller & Installer","d2":"Sanden & Denso","po":"RS1024","qty":3,"eta":"2026-11-24","rc":"Full-Received"},
+{"pr":"000251","d1":"CASTER WHEEL 4 INCH, RUBBER TIRE","d2":"ENDO CASTER PN: JB 100-RB","po":"RS1023","qty":20,"eta":"2026-11-24","rc":"None-Received"},
+{"pr":"000251","d1":"Webbing Sling 1T \u00d7 2M","d2":null,"po":"RS1022","qty":2,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000251","d1":"Webbing Sling 2T \u00d7 2M","d2":null,"po":"RS1022","qty":2,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000251","d1":"Webbing Sling 3T \u00d7 2M","d2":null,"po":"RS1022","qty":2,"eta":"2026-11-28","rc":"None-Received"},
+{"pr":"000252","d1":"REQUEST SPECIAL TRANSPORT FROM PTL","d2":"TO SSCP RS0798","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000253","d1":"REQUEST SPECIAL TRANSPORT","d2":"PO RS0919 BOLT TRACK ROLLER","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000254","d1":"FREIGHT COST FOR PO RS0881","d2":null,"po":"RS0961","qty":0,"eta":"2026-11-21","rc":"None-Received"},
+{"pr":"000255","d1":"FREIGHT COSTS FOR PO RS0889","d2":null,"po":"RS0960","qty":0,"eta":"2026-11-21","rc":"None-Received"},
+{"pr":"000256","d1":"KENNEDY STRAP OIL FILTER WRENCH","d2":"60-140mm CAPACITY","po":"RS1123","qty":4,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000256","d1":"Nikon Binoculars PROSTAFF P3 10x42","d2":null,"po":"RS1124","qty":1,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000257","d1":"FREIGHT COST FOR PO RS0921","d2":null,"po":"RS0950","qty":0,"eta":"2026-11-20","rc":"Full-Received"},
+{"pr":"000258","d1":"FREIGHT COST FOR PO RS0924","d2":null,"po":"RS0949","qty":0,"eta":"2026-11-20","rc":"None-Received"},
+{"pr":"000259","d1":"LG Microwave MH6565DIS","d2":null,"po":"RS1129","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Tray Rak Piring","d2":null,"po":"RS1129","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Penggaris 1 Meter","d2":null,"po":"RS1129","qty":2,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Penghapus Papan Tulis","d2":null,"po":"RS1129","qty":2,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Tinta Stampel Blue","d2":null,"po":"RS1129","qty":3,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Tinta Stampel Red","d2":null,"po":"RS1129","qty":3,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Kantong Bincard","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000259","d1":"Clip Board Plastik F4","d2":null,"po":"RS1129","qty":15,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Binder Folio","d2":null,"po":"RS1129","qty":10,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Sekop Ujung Rata","d2":null,"po":"RS1129","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Cangkul","d2":null,"po":"RS1129","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Parang","d2":null,"po":"RS1129","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Linggis","d2":null,"po":"RS1128","qty":1,"eta":"2026-11-30","rc":"Full-Received"},
+{"pr":"000259","d1":"Jas Hujan Reflective ; Kuning (Size L@5,","d2":null,"po":"RS1128","qty":10,"eta":"2026-11-30","rc":"Full-Received"},
+{"pr":"000259","d1":"UNICARE RYBX003 Emergency Eye Wash","d2":"Portable 30 Liter","po":"RS1410","qty":1,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000259","d1":"Karcher K 2.360 120 Bar High Pressure","d2":"Cleaner Washer","po":"RS1411","qty":1,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000259","d1":"Webbing Sling 20 Ton @10M","d2":null,"po":"RS1412","qty":1,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000259","d1":"Fuel Receiver","d2":null,"po":"RS1409","qty":1,"eta":"2026-12-05","rc":"None-Received"},
+{"pr":"000259","d1":"Thermohydro","d2":null,"po":"RS1410","qty":1,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000259","d1":"Sticker Limbah 11 Jenis  u.10x10","d2":"@100 lbr/jenis","po":"RS1129","qty":10,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Sticker Limbah11 Jenis  u.25x25","d2":"@100 lbr/jenis","po":"RS1129","qty":10,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Payung Survey  = tripd","d2":null,"po":"RS1129","qty":6,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000259","d1":"Krisbow Handpallet 2 Ton","d2":null,"po":"RS1129","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000260","d1":"Cargo Lashing Belt 1 ton x 10 mtr","d2":null,"po":"RS1413","qty":2,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000260","d1":"Cargo Lashing Belt 2 ton x 10 mtr","d2":null,"po":"RS1413","qty":2,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000260","d1":"Sarung Tangan Rigger Kong","d2":null,"po":"RS1412","qty":6,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000260","d1":"D-Shackle 2 ton","d2":null,"po":"RS1413","qty":4,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000260","d1":"D-Shackle 4 ton","d2":null,"po":"RS1413","qty":4,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000260","d1":"Chain Drum Lifter","d2":null,"po":"RS1413","qty":1,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000260","d1":"Tagline 10 mm x 10 meter","d2":null,"po":"RS1414","qty":1,"eta":"2026-12-10","rc":"Full-Received"},
+{"pr":"000260","d1":"Balok Kayu 20 X 40 x 80 Cm","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000260","d1":"Full Body Harness with Double Lanyard","d2":null,"po":"RS1412","qty":2,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000260","d1":"Tangga Single Teleskopik","d2":null,"po":"RS1412","qty":1,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000260","d1":"Lifting & Rigging Inspection Tag Yellow","d2":null,"po":"RS1414","qty":50,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000260","d1":"Ganjal Ban HD 80 ton","d2":null,"po":"RS1412","qty":16,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000260","d1":"Ganjal Ban 40 ton","d2":null,"po":"RS1412","qty":2,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000260","d1":"2 leg chain sling adjustable 10mm","d2":null,"po":"RS1413","qty":2,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000260","d1":"Baskom persegi besar","d2":null,"po":"RS1414","qty":10,"eta":"2026-12-10","rc":"Full-Received"},
+{"pr":"000261","d1":"Nagasaki Chain Drum Lifter 1T","d2":null,"po":"RS1122","qty":2,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000261","d1":"Makita Angle Grinder 4\" GA4030","d2":null,"po":"RS1122","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000261","d1":"Lenovo ThinkPad Essential Backpack 16\"","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000261","d1":"Makita Angle Grinder 5\" GA5020","d2":null,"po":"RS1122","qty":2,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000261","d1":"Crosby Bow Shackle G-209 1T","d2":null,"po":"RS1122","qty":4,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000261","d1":"Crosby Bow Shackle G-209 2T","d2":null,"po":"RS1122","qty":4,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000261","d1":"Crosby Bow Shackle G-209 3.25T","d2":null,"po":"RS1122","qty":4,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000261","d1":"SPANSET Webbing Sling 1T x 8M","d2":"BRAND DRI","po":"RS1125","qty":4,"eta":"2026-12-03","rc":"Full-Received"},
+{"pr":"000261","d1":"SPANSET Webbing Sling 2T x 8M","d2":"BRAND GLOBAL","po":"RS1125","qty":4,"eta":"2026-12-03","rc":"Full-Received"},
+{"pr":"000261","d1":"SPANSET Webbing Sling 2T x 3M","d2":null,"po":"RS1123","qty":2,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000261","d1":"SPANSET Webbing Sling 2T x 4M","d2":null,"po":"RS1123","qty":2,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000261","d1":"SPANSET Webbing Sling 3T x 8M","d2":null,"po":"RS1123","qty":4,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000261","d1":"CAT Oil Filter Cutter","d2":null,"po":"RS1121","qty":3,"eta":"2026-12-04","rc":"None-Received"},
+{"pr":"000261","d1":"King Tony Impact Adapter 1/2\"-3/4\"","d2":null,"po":"RS1122","qty":4,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000261","d1":"Ingersoll Rand Air Impact Wrench 1/2\"","d2":null,"po":"RS1122","qty":2,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000262","d1":"COST MATERIAL","d2":null,"po":"RS1010","qty":1,"eta":"2026-11-24","rc":"None-Received"},
+{"pr":"000262","d1":"COST LABOUR","d2":null,"po":"RS1011","qty":0,"eta":"2026-11-24","rc":"None-Received"},
+{"pr":"000264","d1":"TIMAH SOLDER (DIAMETER 0,8 MM 250 GRAM)","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000265","d1":"Komatsu Hydraulic Test Hose","d2":"5 Meter, Straight Coupler, Black","po":"RS1085","qty":1,"eta":"2026-11-26","rc":"Full-Received"},
+{"pr":"000265","d1":"Komatsu Hydraulic Test Hose","d2":"Special Pressure Test Hose","po":"RS1085","qty":1,"eta":"2026-11-26","rc":"None-Received"},
+{"pr":"000265","d1":"Komatsu Hydraulic Pressure Gauge","d2":"0-60 MPa (600 Bar)","po":"RS1085","qty":1,"eta":"2026-11-26","rc":"Full-Received"},
+{"pr":"000265","d1":"Komatsu Hydraulic Pressure Gauge","d2":"0-6 MPa (60 Bar)","po":"RS1085","qty":1,"eta":"2026-11-26","rc":"Full-Received"},
+{"pr":"000266","d1":"Arcair Gouging Torch K4000","d2":null,"po":"RS1123","qty":2,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000266","d1":"TRUSCO Welding Blanket 1.92 \u00d7 1.92 m","d2":null,"po":"RS1123","qty":2,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000266","d1":"TOLSEN Welding Chipping Hammer 300 gr","d2":null,"po":"RS1122","qty":10,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000266","d1":"BRASS HAMMER 5 KG","d2":null,"po":"RS1124","qty":2,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000266","d1":"CNR Welding Cable Full Copper 95 mm\u00b2","d2":null,"po":"RS1122","qty":20,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000266","d1":"SATA Steel Ruler 1000 mm","d2":"OFFER TO KENKO","po":"RS1123","qty":2,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000266","d1":"SATA Steel Ruler 2000 mm","d2":null,"po":"RS1122","qty":1,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000266","d1":"SENTER KEPALA DONY LED KL-193","d2":null,"po":"RS1122","qty":10,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000266","d1":"Lampu Sorot / kerja Portable 30W Outdoor","d2":null,"po":"RS1122","qty":5,"eta":"2026-11-30","rc":"None-Received"},
+{"pr":"000268","d1":"FREIGHT COST RS0980","d2":"SERVICE KIT LIEBHERR","po":"RS1009","qty":0,"eta":"2026-11-16","rc":"None-Received"},
+{"pr":"000269","d1":"Hydac Portabel Tools Flushing Oil & Fuel","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000270","d1":"Nippon Paint Blue Epoxy Paint 15L","d2":null,"po":"RS1217","qty":6,"eta":"2026-12-03","rc":"Full-Received"},
+{"pr":"000270","d1":"Nippon Paint Green Epoxy Paint 15L","d2":null,"po":"RS1217","qty":2,"eta":"2026-12-03","rc":"Full-Received"},
+{"pr":"000270","d1":"Nippon Paint Yellow Epoxy Paint 5L","d2":null,"po":"RS1217","qty":4,"eta":"2026-12-03","rc":"Full-Received"},
+{"pr":"000270","d1":"Nippon Epoxy Thinner 20L","d2":"Offer to Epoxy Jotafloor","po":"RS1272","qty":1,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000270","d1":"Nippon Epoxy Primer 4L","d2":"Offer to Jotun","po":"RS1272","qty":8,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000270","d1":"Kuas Rol Nippon Paint 9\"","d2":null,"po":"RS1217","qty":10,"eta":"2026-12-03","rc":"Full-Received"},
+{"pr":"000270","d1":"Kuas Rol Nippon Paint 4\"","d2":null,"po":"RS1218","qty":10,"eta":"2026-12-03","rc":"None-Received"},
+{"pr":"000270","d1":"Scraper Alat Pengerok Cat Dempul 90 CM","d2":null,"po":"RS1217","qty":6,"eta":"2026-12-03","rc":"None-Received"},
+{"pr":"000270","d1":"Stick Tongkat Panjang Kuas Roll Cat","d2":"Minimum 160 CM","po":"RS1218","qty":10,"eta":"2026-12-03","rc":"None-Received"},
+{"pr":"000270","d1":"Paint Brush 2\"","d2":null,"po":"RS1218","qty":10,"eta":"2026-12-03","rc":"None-Received"},
+{"pr":"000270","d1":"Paint Brush 4\"","d2":null,"po":"RS1218","qty":10,"eta":"2026-12-03","rc":"None-Received"},
+{"pr":"000270","d1":"Paint Tray 9\"","d2":null,"po":"RS1218","qty":10,"eta":"2026-12-03","rc":"None-Received"},
+{"pr":"000271","d1":"Kidneyloop Hydac For Axle (HYDAC OF5-HV)","d2":null,"po":"RS1120","qty":1,"eta":"2026-11-29","rc":"None-Received"},
+{"pr":"000272","d1":"FREIGHT COST FOR PO RS1059","d2":null,"po":"RS1084","qty":0,"eta":"2026-11-27","rc":"None-Received"},
+{"pr":"000273","d1":"FREIGHT COST FOR PO RS1062","d2":null,"po":"RS1083","qty":0,"eta":"2026-11-27","rc":"None-Received"},
+{"pr":"000274","d1":"FREIGHT COST FOR PO RS1035","d2":null,"po":"RS1082","qty":0,"eta":"2026-11-25","rc":"None-Received"},
+{"pr":"000275","d1":"FREIGHT COST FOR PO RS1074","d2":null,"po":"RS1079","qty":0,"eta":"2026-11-25","rc":"None-Received"},
+{"pr":"000276","d1":"Gerobak Sorong Artco","d2":null,"po":"RS1166","qty":4,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000276","d1":"Gembok 60mm","d2":null,"po":"RS1217","qty":20,"eta":"2026-12-03","rc":"Full-Received"},
+{"pr":"000276","d1":"Cutting Wheel Makita","d2":null,"po":"RS1166","qty":2,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000276","d1":"Portasol SuperPro 125 Gas Soldering","d2":null,"po":"RS1166","qty":2,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000276","d1":"Tangga Lipat Aluminium 1.8 Meter","d2":null,"po":"RS1166","qty":4,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000276","d1":"Pneumatic Jet Chisel","d2":null,"po":"RS1166","qty":2,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000276","d1":"Pneumatic Chisel Spare","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000276","d1":"Siku Allumunium 50 x 50 MM x T 5MM - 5M","d2":null,"po":"RS1245","qty":12,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000276","d1":"Plat Besi T. 2mm X L.1,2 m X P. 2,4 m","d2":null,"po":"RS1245","qty":10,"eta":"2026-12-04","rc":"Full-Received"},
+{"pr":"000276","d1":"Engsel Pintu Tebal 4inch","d2":null,"po":"RS1218","qty":12,"eta":"2026-12-03","rc":"None-Received"},
+{"pr":"000276","d1":"Ingersollrand Air impact wrench 3/4\"","d2":null,"po":"RS1166","qty":2,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000276","d1":"Spray Gun","d2":null,"po":"RS1166","qty":2,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000277","d1":"MATERIAL REPLACE NEW","d2":null,"po":"RS1111","qty":1,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000277","d1":"SERVICE COST","d2":null,"po":"RS1112","qty":0,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000278","d1":"Safety Body Harness","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000279","d1":"FREIGHT COST FOR PO RS1053","d2":null,"po":"RS1238","qty":0,"eta":"2026-12-12","rc":"None-Received"},
+{"pr":"000280","d1":"MEDIUM DUTTY RACK(H300xW2700xD100)","d2":"#10258817 (Kode Rack) Krisbow","po":"RS1415","qty":30,"eta":"2026-12-20","rc":"None-Received"},
+{"pr":"000281","d1":"HYTORC MXT-5 METRIC","d2":null,"po":"RS1277","qty":1,"eta":"2026-12-14","rc":"None-Received"},
+{"pr":"000282","d1":"EQUAL ANGLE BAR 7INC X 7INCH THICK 5MM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000283","d1":"COST MATERIAL GOODS","d2":null,"po":"RS1156","qty":1,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000283","d1":"COST LABOUR","d2":null,"po":"RS1157","qty":0,"eta":"2026-12-02","rc":"None-Received"},
+{"pr":"000285","d1":"MATERIAL REPAIR ALTENATOR","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000285","d1":"JASA REPAIR","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000286","d1":"MATERIAL REPAIR ALTENATOR","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000286","d1":"JASA REPAIR","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000287","d1":"Krisbow Kabel Roll 50 Meter","d2":null,"po":"RS1312","qty":2,"eta":"2026-12-09","rc":"None-Received"},
+{"pr":"000287","d1":"Krisbow Ragum Putar 20 cm","d2":null,"po":"RS1312","qty":2,"eta":"2026-12-09","rc":"None-Received"},
+{"pr":"000288","d1":"FATOOLS 87 PC SRN Tool Set with Tool Box","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000289","d1":"FABRIKASI PIN TAILGATE RTH","d2":null,"po":"RS1198","qty":40,"eta":"2026-11-22","rc":"None-Received"},
+{"pr":"000289","d1":"JASA FABRIKASI PIN RTH 100","d2":null,"po":"RS1199","qty":0,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000290","d1":"Pompa Air Goulds VJ Jet Pump VJ10 1HP","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000291","d1":"RV5-16-S-0-50 RELIEF VALVE HYD","d2":null,"po":"RS1313","qty":5,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000292","d1":"OIL SPILL KIT DUSTBIN 45 LITER","d2":null,"po":"RS1312","qty":6,"eta":"2026-12-09","rc":"None-Received"},
+{"pr":"000293","d1":"Material SS400 plate","d2":null,"po":"RS1261","qty":27,"eta":"2026-11-25","rc":"None-Received"},
+{"pr":"000293","d1":"Material SS400 plate","d2":null,"po":"RS1261","qty":10,"eta":"2026-11-25","rc":"None-Received"},
+{"pr":"000293","d1":"Jasa pembuatan ukuran 300 x 800","d2":null,"po":"RS1263","qty":0,"eta":"2026-11-25","rc":"None-Received"},
+{"pr":"000293","d1":"Jasa pembuatan ukuran 200 x 600","d2":null,"po":"RS1263","qty":0,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000294","d1":"SURCHAGE ITEM MISSING & DAMAGE","d2":null,"po":"RS1223","qty":1,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000295","d1":"FREIGHT COST FOR PO RS1186","d2":null,"po":"RS1200","qty":0,"eta":"2026-12-04","rc":"None-Received"},
+{"pr":"000296","d1":"Besi UNP 100x50x5","d2":null,"po":"RS1378","qty":10,"eta":"2026-12-07","rc":"Full-Received"},
+{"pr":"000296","d1":"Hollow galvanis 4x4 1mm","d2":null,"po":"RS1379","qty":14,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000296","d1":"Plat Galvanis 1 mm (1,2 m x 2,4 m)","d2":null,"po":"RS1380","qty":8,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000296","d1":"Mata cutting 4 inch merk WD","d2":"1 Box isi 20EA","po":"RS1379","qty":7,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000296","d1":"Kawat Las RB 26","d2":null,"po":"RS1379","qty":3,"eta":"2026-12-07","rc":"None-Received"},
+{"pr":"000297","d1":"FREIGHT COST FOR PO RS1208","d2":null,"po":"RS1219","qty":0,"eta":"2026-12-08","rc":"None-Received"},
+{"pr":"000298","d1":"FATOOLS 87 PC SRN Tool Set with Tool Box","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000299","d1":"FATOOLS 450mm Strap Wrench w/","d2":"1200mm Strap FT-SW31365","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000299","d1":"FATOOLS ST32050","d2":"SPARE STRAP WIDTH 2 SIZE 750","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000300","d1":"PPM UNIT SERVICE","d2":null,"po":"RS1310","qty":0,"eta":"2026-12-12","rc":"None-Received"},
+{"pr":"000300","d1":"GOODS CONSUMABLE","d2":null,"po":"RS1311","qty":1,"eta":"2026-12-12","rc":"None-Received"},
+{"pr":"000301","d1":"ARTCO BHK (Ban Hidup Komplit)","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000301","d1":"EONWASH 500 1 Pail 25 liter","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000302","d1":"KW0501984 - SEAL SET F/KW05-1844","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000302","d1":"KRISBOW Ladder Folding Slim Household","d2":"(Tangga Pijakan Lipat) 4 Meter","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000303","d1":"Jack Stand Front RTH100 - Tinggi 82 cm","d2":"SWL 50 Ton + Sertifikasi","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000303","d1":"Jack Stand Rear RTH100 - Tinggi 65 cm","d2":"SWL: 50 Ton + Sertifikasi","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000303","d1":"Jack Stand Rear HD785 - Tinggi 93 cm","d2":"SWL: 50 Ton + Sertifikasi","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000303","d1":"Jack Stand Track Frame","d2":"Dozer & Exca 200/500 Class- Tinggi 50cm","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000303","d1":"Jack Stand Upper Body Exca 200/500 Class","d2":"Tinggi 100 cm (1 m)","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000303","d1":"Jack Stand Track Frame (Exca 2000 Class)","d2":"Tinggi 150 cm (1\u00bd m)","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000303","d1":"Jack Stand Rear HD785 - Tinggi 93 cm","d2":"SWL: 50 Ton + Sertifikasi","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000304","d1":"Sertifikasi SILO Genset HGS1360 & HGS136","d2":"2x GENSET VOLVO 300 KVA_360","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000305","d1":"CAT EPOXY EPODUR PACIFIC PAINT","d2":"( CAT LANTAI EPODUR) 1 LITER GREEN","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000305","d1":"CAT EPOXY EPODUR PACIFIC PAINT","d2":"( CAT LANTAI EPODUR) 1 LITER GREY","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000305","d1":"CAT EPOXY EPODUR PACIFIC PAINT","d2":"( CAT LANTAI EPODUR) 1 LITER YELLOW","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000305","d1":"LAKBAN KERTAS","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000305","d1":"KUAS 2 INCH","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000305","d1":"KUAS ROLL INCLUDE BAK CAT","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000306","d1":"LABOUR REPAIR TYRE","d2":"HDT2038","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000307","d1":"Pressure Gauge 200 PSI","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Dual Angle Tire Chuck","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Off-Highway Tire Tread Depth Gauge","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Lock-On Air Chuck (Long)","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Clip-On Air Chuck","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Kunci L 14 mm","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Kunci L Panjang 17 mm","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Magnetic Whiteboard 120 \u00d7 180 cm","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"TEKIRO Impact Driver Set (Obeng Ketok)","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000307","d1":"Krisbow Industrial Blower Ventilator 18","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000308","d1":"LABOUR REPAIR TYRE","d2":"HDT1134","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000309","d1":"LABOUR REPAIR TYRE","d2":"HDT1121","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000310","d1":"LABOUR REPAIR TYRE","d2":"HDT2039","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000311","d1":"LABOUR REPAIR TYRE","d2":"HDT1119","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000312","d1":"FREIGHT COST FOR PO RS1308","d2":null,"po":"RS1329","qty":0,"eta":"2026-12-12","rc":"None-Received"},
+{"pr":"000313","d1":"LABOUR REPAIR TYRE","d2":"HDT1134","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000314","d1":"FREIGHT COST FOR PO RS1309","d2":null,"po":"RS1327","qty":0,"eta":"2026-12-12","rc":"None-Received"},
+{"pr":"000315","d1":"LABOUR REPAIR TYRE","d2":"DT1359","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000316","d1":"WAKATAC Proban Welding Trousers ELLIOTTS","d2":"Celana Las","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000317","d1":"LABOUR REPAIR TYRE","d2":"HDT1123","po":"RS1388","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000318","d1":"LABOUR REPAIR TYRE","d2":"HDT1122","po":"RS1389","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000319","d1":"LABOUR REPAIR TYRE","d2":"HDT1117","po":"RS1389","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000320","d1":"LABOUR REPAIR TYRE","d2":"HDT1135","po":"RS1389","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000321","d1":"LABOUR REPAIR TYRE","d2":"DT1362","po":"RS1389","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000322","d1":"LABOUR REPAIR TYRE","d2":"HDT1122","po":"RS1389","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000323","d1":"LABOUR REPAIR TYRE","d2":"HDT1128","po":"RS1389","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000324","d1":"LABOUR REPAIR TYRE","d2":"FT1155","po":"RS1389","qty":0,"eta":"2026-12-15","rc":"None-Received"},
+{"pr":"000325","d1":"Sertifikasi SLO Genset HGS1358 & HGS162","d2":"1x GENSET VOLVO 200 KVA_358","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000325","d1":"Mechanic Creeper","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000325","d1":"Wheel Chock Heavy duty 60 Ton Esco","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000325","d1":"Pallet Plastik Ukuran 110x110x15 cm","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000327","d1":"FREIGHT COST FOR PO RS1371","d2":null,"po":"RS1375","qty":0,"eta":"2026-12-10","rc":"None-Received"},
+{"pr":"000328","d1":"Socket 33 drive 3/4","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000328","d1":"Payung 2x2 M","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000328","d1":"Grating Mesh 3/16\" \u00d7 1\" \u00d7 90 cm \u00d7 6 m","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000328","d1":"Adaptor US to EU","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000328","d1":"Bor Bosch GBH 18V-22 X","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000328","d1":"COMBINATION SPANNER SET 6-32 MM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000328","d1":"HOLLOW STEEL 6 Meter 100 X 100 X 5 MM","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000329","d1":"High Pressure Cleaner 248 Bar+Diesel EG","d2":"Power 10HP, Weight 97kg, Dim 800x530x640","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000330","d1":"Wire Rope Compound Grease 15Kg","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000331","d1":"HIGH PRESSURE CLEANER 650W, PRESSURE 35","d2":"ARTICLE NO. 10141895, MODEL NO. FRHPE35","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000332","d1":"Jack Stand Main Frame Front HD785-7","d2":"Height 1.150 mm,SWL min 50-100 ton/titik","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000332","d1":"Jack Stand Main Frame Front HD785-7","d2":"Height 1.000 mm,SWL min 50-100 ton/titik","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000332","d1":"Jack Stand Rear Axle & Center Frame,","d2":"Height 950 mm,SWL min.50 - 100 ton/titik","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000332","d1":"Vessel Stand, Height 300 mm","d2":"Diameter 190 mm, Include Sertifikasi","po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000333","d1":"Material Plate Bracket Torque Rod 785-7","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000333","d1":"Torque Tube HD785","d2":null,"po":null,"qty":null,"eta":null,"rc":null},
+{"pr":"000334","d1":"CNP CDMF 10-20","d2":"Vertical Multistage Pump","po":null,"qty":null,"eta":null,"rc":null}
+  ];
+  var P_ORDER = ["Full-Received", "None-Received", "Partial-Received", "Belum Ada PO"];
+  var P_COL = { "Full-Received": "#2E8B6A", "None-Received": "#D14B3F", "Partial-Received": "#E9A800", "Belum Ada PO": "#8C8478", "Terlambat": "#D14B3F" };
+  var PF = { q: "", s: "", late: false }, psortK = "eta", psortD = 1;
+
+  function pcalc(d){
+    d.cat = d.rc ? d.rc : "Belum Ada PO";
+    d.sisaEta = null;
+    if (d.eta){
+      var e = new Date(d.eta + "T00:00:00");
+      if (!isNaN(e.getTime())) d.sisaEta = Math.round((e - TODAY) / 864e5);
+    }
+    d.late = d.sisaEta != null && d.sisaEta < 0 && d.rc !== "Full-Received";
+    return d;
+  }
+  PR_DATA.forEach(pcalc);
+
+  $("pfStatus").innerHTML = '<option value="">Semua status receipt</option>' +
+    ["Full-Received", "None-Received", "Partial-Received", "None", "Belum Ada PO"].map(function(k){ return "<option>" + k + "</option>"; }).join("");
+  $("pq").addEventListener("input", function(e){ PF.q = e.target.value.toLowerCase(); prender(); });
+  $("pfStatus").addEventListener("change", function(e){ PF.s = e.target.value; PF.late = false; prender(); });
+  $("pbtnReset").addEventListener("click", function(){
+    PF = { q: "", s: "", late: false }; $("pq").value = ""; $("pfStatus").value = ""; prender();
+  });
+
+  function pFilt(ignoreS){
+    return PR_DATA.filter(function(d){
+      var sok = true;
+      if (!ignoreS){
+        if (PF.late) sok = d.late;
+        else if (PF.s === "None") sok = !d.rc;
+        else if (PF.s === "Belum Ada PO") sok = !d.po;
+        else if (PF.s) sok = d.rc === PF.s;
+      }
+      return sok && (!PF.q || [d.pr, d.d1, d.d2, d.po].join(" ").toLowerCase().indexOf(PF.q) >= 0);
+    });
+  }
+
+  function prenderKpis(){
+    var base = pFilt(true);
+    var c = function(s){ return base.filter(function(d){ return d.rc === s; }).length; };
+    var prs = {}; base.forEach(function(d){ if (d.pr) prs[d.pr] = 1; });
+    var nPr = Object.keys(prs).length;
+    var noPo = base.filter(function(d){ return !d.po; }).length;
+    var late = base.filter(function(d){ return d.late; }).length;
+    var pct = base.length ? Math.round(c("Full-Received") / base.length * 100) : 0;
+    var items = [
+      ["Total Item", base.length, "#F7941D", "item order terpantau", ""],
+      ["Total PR", nPr, "#F7941D", "nomor PR unik", "__pr"],
+      ["Full-Received", c("Full-Received"), P_COL["Full-Received"], pct + "% dari total item", "Full-Received"],
+      ["None-Received", c("None-Received"), P_COL["None-Received"], "sudah ada PO, belum diterima", "None-Received"],
+      ["Partial-Received", c("Partial-Received"), P_COL["Partial-Received"], "diterima sebagian", "Partial-Received"],
+      ["Belum Ada PO", noPo, P_COL["Belum Ada PO"], "tanpa PO No & ETA", "Belum Ada PO"],
+      ["Terlambat", late, P_COL["Terlambat"], "ETA lewat, belum Full-Received", "__late"]
+    ];
+    $("pkpis").innerHTML = items.map(function(it){
+      var on = (it[4] === "__late" && PF.late) || (it[4] && it[4] !== "__late" && it[4] !== "__pr" && PF.s === it[4] && !PF.late);
+      return '<button type="button" class="kpi' + (on ? " on" : "") + '" style="--c:' + it[2] + '" data-f="' + esc(it[4]) + '">' +
+        '<span class="lab"><i></i>' + esc(it[0]) + '</span><h2>' + it[1] + '</h2><span>' + (it[3] || "&nbsp;") + "</span></button>";
+    }).join("");
+    var lateAll = PR_DATA.filter(function(d){ return d.late; }).length;
+    var badge = $("prBadge");
+    badge.hidden = lateAll === 0;
+    badge.textContent = lateAll;
+  }
+  $("pkpis").addEventListener("click", function(e){
+    var k = e.target.closest(".kpi"); if (!k) return;
+    var f = k.getAttribute("data-f");
+    if (f === "__pr") return;
+    if (f === "__late"){ PF.late = !PF.late; if (PF.late) PF.s = ""; }
+    else { PF.late = false; PF.s = PF.s === f ? "" : f; }
+    $("pfStatus").value = PF.s;
+    prender();
+  });
+
+  function prenderCharts(){
+    var base = pFilt(true), tot = base.length;
+    var cnt = function(cat){ return base.filter(function(d){ return d.cat === cat; }).length; };
+    var pct = tot ? Math.round(cnt("Full-Received") / tot * 100) : 0;
+    drawDonut($("c3"), P_ORDER.map(cnt), P_ORDER.map(function(x){ return P_COL[x]; }), tot);
+    $("pctr").innerHTML = "<b>" + pct + "%</b><span>full-received</span>";
+    $("pleg").innerHTML = P_ORDER.map(function(x){
+      return '<div class="lg"><i style="background:' + P_COL[x] + '"></i>' + x + "<b>" + cnt(x) + "</b></div>";
+    }).join("");
+
+    var months = {}, morder = [];
+    base.forEach(function(d){ if (!d.eta) return; var m = d.eta.slice(0, 7); if (!months[m]){ months[m] = []; morder.push(m); } months[m].push(d); });
+    morder.sort();
+    $("pbars").innerHTML = morder.length ? morder.map(function(m){
+      var it = months[m];
+      var ok = it.filter(function(d){ return d.rc === "Full-Received"; }).length;
+      var lbl = new Date(m + "-01T00:00:00").toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+      return '<div class="brow"><div class="bl"><span>' + lbl + "</span><em>" + ok + "/" + it.length + ' full-received</em></div><div class="bt">' +
+        P_ORDER.map(function(x){
+          var n = it.filter(function(d){ return d.cat === x; }).length;
+          return n ? '<div style="flex:' + n + ";background:" + P_COL[x] + (x === "Partial-Received" ? ";color:#231600" : "") + '" title="' + x + ": " + n + '">' + n + "</div>" : "";
+        }).join("") + "</div></div>";
+    }).join("") : '<p class="nofile">Tidak ada data pada filter ini.</p>';
+
+    var late = base.filter(function(d){ return d.late; })
+      .sort(function(a, b){ return a.eta < b.eta ? -1 : a.eta > b.eta ? 1 : 0; });
+    $("pprio").innerHTML = late.length ? late.slice(0, 8).map(function(d){
+      return '<div class="pr"><i style="background:' + P_COL["Terlambat"] + '"></i><div><strong>' + esc(d.d1) + "</strong><span>PR " + esc(d.pr) + " · PO " + esc(d.po) + " · ETA " + fmt(d.eta) + '</span></div><em style="color:' + P_COL["Terlambat"] + '">Lewat ' + (-d.sisaEta) + " hari</em></div>";
+    }).join("") + (late.length > 8 ? '<p class="nofile" style="margin:8px 0 0">+ ' + (late.length - 8) + ' item terlambat lainnya — klik kartu KPI Terlambat untuk memfilter tabel ke semua item terlambat.</p>' : "")
+      : '<p class="nofile">Tidak ada item yang melewati ETA — semua ETA masih di depan atau sudah Full-Received.</p>';
+  }
+
+  var PCOLS = [["pr","PR No"],["d1","Item Description 1"],["d2","Item Description 2"],["po","PO No"],["qty","Orig Qty"],["eta","ETA"],["rc","Receipt Status"]];
+  $("pthead").innerHTML = PCOLS.map(function(c){ return '<th data-k="' + c[0] + '">' + c[1] + " ⇅</th>"; }).join("");
+  $("pthead").addEventListener("click", function(e){
+    var th = e.target.closest("th"); if (!th) return;
+    var k = th.getAttribute("data-k");
+    psortD = psortK === k ? -psortD : 1; psortK = k; prender();
+  });
+
+  function pBadge(d){
+    if (d.rc === "Full-Received") return '<span class="badge b-ok">Full-Received</span>';
+    if (d.rc === "Partial-Received") return '<span class="badge b-warn">Partial-Received</span>';
+    if (d.rc === "None-Received") return '<span class="badge ' + (d.late ? "b-bad" : "b-none") + '">None-Received</span>';
+    return '<span class="badge b-none">Belum Ada PO</span>';
+  }
+
+  function prender(){
+    prenderKpis(); prenderCharts();
+    var rows = pFilt(false).slice().sort(function(a, b){
+      var x = a[psortK], y = b[psortK];
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      if (typeof x === "string"){ x = x.toLowerCase(); y = String(y).toLowerCase(); }
+      return (x > y ? 1 : x < y ? -1 : 0) * psortD;
+    });
+    $("ptb").innerHTML = rows.map(function(d){
+      var etaCell = d.eta ? fmt(d.eta) + (d.late ? ' <span style="color:var(--bad);font-weight:700">(lewat ' + (-d.sisaEta) + " hari)</span>" : "") : "—";
+      return "<tr>" +
+        '<td data-l="PR No"><b>' + esc(d.pr) + "</b></td>" +
+        '<td data-l="Item Description 1" class="td-name">' + (d.d1 ? esc(d.d1) : "—") + "</td>" +
+        '<td data-l="Item Description 2">' + (d.d2 ? esc(d.d2) : "—") + "</td>" +
+        '<td data-l="PO No">' + (d.po ? esc(d.po) : "—") + "</td>" +
+        '<td data-l="Orig Qty">' + (d.qty == null ? "—" : d.qty) + "</td>" +
+        '<td data-l="ETA">' + etaCell + "</td>" +
+        '<td data-l="Receipt Status">' + pBadge(d) + "</td>" +
+      "</tr>";
+    }).join("") || '<tr><td colspan="7" style="text-align:center;padding:22px" class="nofile">Tidak ada item yang cocok dengan pencarian / filter.</td></tr>';
+    $("pcount").textContent = rows.length + " dari " + PR_DATA.length + " item ditampilkan" + (PF.late ? " · filter aktif: Terlambat (ETA lewat & belum Full-Received)" : "");
+  }
+  $("pbtnCSV").addEventListener("click", function(){
+    var h = ["PR No","Item Description 1","Item Description 2","PO No","Orig Qty","ETA","Receipt Status"];
+    var r = pFilt(false).map(function(d){ return [d.pr || "", d.d1 || "", d.d2 || "", d.po || "", d.qty == null ? "" : d.qty, d.eta || "", d.rc || ""]; });
+    var csv = [h].concat(r).map(function(x){ return x.map(function(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
+    download(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }), "register_pr_monitoring_SSCP.csv");
+    toast("CSV PR monitoring diekspor (" + r.length + " item).");
+  });
+  prender();
 </script>
 </body>
 </html>

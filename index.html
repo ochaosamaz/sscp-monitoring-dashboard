@@ -1840,7 +1840,7 @@
     }
   }
 
-  var CCOLS = [["no","No"],["pol","No Pol"],["su","Status Unit"],["alat","Nomor Alat"],["ssc","No Reg SSC"],["sbc","No Reg SBC"],["stc","No Reg STC"],["merk","Merk Alat"],["model","Model Alat"],["type","Type Alat"],["dept","Dept Pengguna"],["pemilik","Perusahaan Pemilik"],["perusahaan","Perusahaan"],["last","Last Comm"],["exp","Expired Comm"],["sisa","Sisa Hari"],["status","Status"]];
+  var CCOLS = [["no","No"],["pol","No Pol"],["su","Status Unit"],["alat","Nomor Alat"],["ssc","No Reg SSC"],["sbc","No Reg SBC"],["stc","No Reg STC"],["merk","Merk Alat"],["model","Model Alat"],["type","Type Alat"],["dept","Dept Pengguna"],["perusahaan","Perusahaan"],["last","Last Comm"],["exp","Expired Comm"],["sisa","Sisa Hari"],["status","Status"]];
   $("cthead").innerHTML = CCOLS.map(function(c){ return '<th data-k="' + c[0] + '">' + c[1] + " ⇅</th>"; }).join("");
   $("cthead").addEventListener("click", function(e){
     var th = e.target.closest("th"); if (!th) return;
@@ -1867,18 +1867,18 @@
         '<td data-l="Nomor Alat"><b>' + esc(d.alat) + "</b></td>" +
         cell("No Reg SSC", d.ssc) + cell("No Reg SBC", d.sbc) + cell("No Reg STC", d.stc) +
         cell("Merk Alat", d.merk) + cell("Model Alat", d.model) + cell("Type Alat", d.type) +
-        cell("Dept Pengguna", d.dept) + cell("Perusahaan Pemilik", d.pemilik) + cell("Perusahaan", d.perusahaan) +
+        cell("Dept Pengguna", d.dept) + cell("Perusahaan", d.perusahaan) +
         '<td data-l="Last Comm">' + fmt(d.last) + "</td>" +
         '<td data-l="Expired Comm">' + fmt(d.exp) + (d.recalc ? ' <span class="recalc" title="Dihitung ulang: LAST COMM + 1 tahun">*</span>' : "") + "</td>" +
         '<td data-l="Sisa Hari">' + (d.sisa == null ? "—" : d.sisa) + "</td>" +
         '<td data-l="Status"><span class="badge ' + C_CLS[d.status] + '">' + d.status + "</span></td>" +
       "</tr>";
-    }).join("") || '<tr><td colspan="17" style="text-align:center;padding:22px" class="nofile">Tidak ada unit yang cocok dengan pencarian / filter.</td></tr>';
+    }).join("") || '<tr><td colspan="16" style="text-align:center;padding:22px" class="nofile">Tidak ada unit yang cocok dengan pencarian / filter.</td></tr>';
     $("ccount").textContent = rows.length + " dari " + COMM_DATA.length + " unit ditampilkan";
   }
   $("cbtnCSV").addEventListener("click", function(){
-    var h = ["No","No Pol","Status Unit","Nomor Alat","No Reg SSC","No Reg SBC","No Reg STC","Merk Alat","Model Alat","Type Alat","Dept Pengguna","Perusahaan Pemilik","Perusahaan","Last Comm","Expired Comm","Expired Dihitung Ulang","Sisa Hari","Status"];
-    var r = cFilt(false).map(function(d){ return [d.no, d.pol || "", d.su || "", d.alat || "", d.ssc || "", d.sbc || "", d.stc || "", d.merk || "", d.model || "", d.type || "", d.dept || "", d.pemilik || "", d.perusahaan || "", d.last || "", d.exp || "", d.recalc ? "Ya" : "Tidak", d.sisa == null ? "" : d.sisa, d.status]; });
+    var h = ["No","No Pol","Status Unit","Nomor Alat","No Reg SSC","No Reg SBC","No Reg STC","Merk Alat","Model Alat","Type Alat","Dept Pengguna","Perusahaan","Last Comm","Expired Comm","Expired Dihitung Ulang","Sisa Hari","Status"];
+    var r = cFilt(false).map(function(d){ return [d.no, d.pol || "", d.su || "", d.alat || "", d.ssc || "", d.sbc || "", d.stc || "", d.merk || "", d.model || "", d.type || "", d.dept || "", d.perusahaan || "", d.last || "", d.exp || "", d.recalc ? "Ya" : "Tidak", d.sisa == null ? "" : d.sisa, d.status]; });
     var csv = [h].concat(r).map(function(x){ return x.map(function(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
     download(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }), "register_commissioning_SSCP.csv");
     toast("CSV commissioning diekspor (" + r.length + " unit).");

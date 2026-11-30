@@ -116,6 +116,17 @@
   .ic svg{width:16px;height:16px}
   #count{margin:10px 0 0}
 
+  /* ---------- Tab navigasi ---------- */
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .tab{padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .tab:hover{border-color:var(--or)}
+  .tab.on{background:var(--or);border-color:var(--or);color:#fff}
+  .tab-badge{background:var(--bad);color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;line-height:1.5}
+  [hidden]{display:none!important}
+  .scrollbox{max-height:312px;overflow:auto;padding-right:4px}
+  .recalc{color:var(--or-d);font-weight:800}
+  .comm-note{margin:10px 0 0}
+
   /* Mobile: tabel jadi kartu bertumpuk, tanpa scroll menyamping */
   @media(max-width:760px){
     main{padding:16px 14px 4px}
@@ -239,6 +250,12 @@
 </header>
 
 <main>
+  <nav class="tabs" aria-label="Pilih tampilan dashboard">
+    <button class="tab on" id="tabBtnSert" type="button" role="tab" aria-selected="true" aria-controls="tabSert">Sertifikasi Alat</button>
+    <button class="tab" id="tabBtnComm" type="button" role="tab" aria-selected="false" aria-controls="tabComm">Commissioning<span class="tab-badge" id="commBadge" hidden></span></button>
+  </nav>
+
+  <div id="tabSert">
   <section class="kpis" id="kpis" aria-label="Ringkasan"></section>
 
   <section class="grid">
@@ -289,6 +306,56 @@
     </div>
     <p class="nofile" id="count"></p>
   </section>
+  </div><!-- /tabSert -->
+
+  <div id="tabComm" hidden>
+  <section class="kpis" id="ckpis" aria-label="Ringkasan commissioning"></section>
+
+  <section class="grid">
+    <div class="card">
+      <h3>Status Commissioning</h3>
+      <div class="dn">
+        <div class="ch">
+          <canvas id="c2"></canvas>
+          <div class="ctr" id="cctr"></div>
+        </div>
+        <div id="cleg"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Unit per Type Alat <small>(aktif / total)</small></h3>
+      <div class="scrollbox" id="cbars"></div>
+    </div>
+
+    <div class="card">
+      <h3>Perlu Diperbarui H-1 Bulan <small>(kadaluarsa / ≤ 30 hari)</small></h3>
+      <div id="cprio"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>
+      <span>Register Commissioning Unit</span>
+      <small>Data awal dari file Data_Commisioning.xlsx · berlaku 1 tahun dari LAST COMM</small>
+    </h3>
+    <div class="tools">
+      <input id="cq" type="search" placeholder="Cari nomor alat, no. polisi, merk, model..." aria-label="Cari unit commissioning">
+      <select id="cfType" aria-label="Filter type alat"></select>
+      <select id="cfStatus" aria-label="Filter status commissioning"></select>
+      <button class="btn g" id="cbtnReset" type="button">Reset</button>
+      <button class="btn g" id="cbtnCSV" type="button">Ekspor CSV</button>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr id="cthead"></tr></thead>
+        <tbody id="ctb"></tbody>
+      </table>
+    </div>
+    <p class="nofile" id="ccount"></p>
+    <p class="nofile comm-note">Tanggal <b>Expired Comm</b> bertanda <span class="recalc">*</span> dihitung ulang sebagai <b>LAST COMM + 1 tahun</b>, karena di file sumber tanggal expired-nya sama dengan LAST COMM. Tanggal tanpa tanda * sudah sesuai di file sumber.</p>
+  </section>
+  </div><!-- /tabComm -->
 </main>
 
 <footer>PT Darma Henwa Tbk — Site SSCP · Sebuku Sejaka Coal Project · Sertifikasi oleh PT. Pionir Terratama · File sertifikat tersambung dari Google Drive</footer>
@@ -1227,6 +1294,544 @@
     setupAutoRefresh();
     syncSheet(true);
   }
+
+  /* ================= TAB COMMISSIONING =================
+     Data awal: 360 unit dari file Data_Commisioning.xlsx (embedded di bawah).
+     Aturan expired: commissioning berlaku 1 tahun, jadi Expired = LAST COMM + 1 tahun.
+     Di file sumber, EXPIRED COMM pada 335 baris isinya sama dengan LAST COMM (salah) —
+     baris-baris itu sudah dikoreksi saat data ini dibuat dan ditandai "recalc": true.
+     24 baris yang EXPIRED COMM-nya sudah >= LAST COMM + 1 tahun dipakai apa adanya. */
+  var COMM_DATA = [
+{"no":1,"pol":"B.1972 SIX","su":"ON HIRE","alat":"LV2845","ssc":"001/DHKB-SSC/VII/2026","sbc":"012/DHKB-SBC/X/2026","stc":"012/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON","type":"AMBULANCE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-11","exp":"2027-07-11","recalc":true},
+{"no":2,"pol":"B.1967 SJW","su":"ON HIRE","alat":"LV4279","ssc":"003/DHKB-SSC/VII/2026","sbc":"014//DHKB-SBC/X/2026","stc":"014//DHKB-STC/X/2026","merk":"MITSUBISHI","model":"PAJERO","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-11","exp":"2027-07-11","recalc":true},
+{"no":3,"pol":"B 9592 SBE","su":"ON HIRE","alat":"LV2876","ssc":"002/DHKB-SSC/VII/2026","sbc":"013/DHKB-SBC/X/2026","stc":"013/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-12","exp":"2027-07-12","recalc":true},
+{"no":4,"pol":null,"su":"ON HIRE","alat":"DT1354","ssc":"006/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P 360","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":5,"pol":null,"su":"ON HIRE","alat":"DT1360","ssc":"007/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P 360","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":6,"pol":null,"su":"ON HIRE","alat":"DT1423","ssc":"008/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P 360","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":7,"pol":null,"su":"ON HIRE","alat":"WT2073","ssc":"013/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD465","type":"WATER TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":8,"pol":null,"su":"ON HIRE","alat":"TD1238","ssc":"010/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SANTUI","model":"SHANTUI SD22E","type":"TRACK DOZER","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":9,"pol":null,"su":"ON HIRE","alat":"TD1123","ssc":"009/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"KOMATSHUD155-6","type":"TRACK DOZER","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":10,"pol":null,"su":"ON HIRE","alat":"EX1370","ssc":"004/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SANY PC500","type":"EXCAVATOR","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":11,"pol":null,"su":"ON HIRE","alat":"EX1400","ssc":"005/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SANY PC500","type":"EXCAVATOR","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":12,"pol":null,"su":"ON HIRE","alat":"GR3072","ssc":"011/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SANY STG230C-85","type":"MOTOR GRADER","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":13,"pol":null,"su":"ON HIRE","alat":"GR3077","ssc":"012/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SANY STG230C-85","type":"MOTOR GRADER","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":14,"pol":null,"su":"ON HIRE","alat":"ST1161","ssc":"014/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"MERCY","model":"MERCY AXOR2528","type":"SERVICE TRUCK","dept":"PLM","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-15","exp":"2027-07-15","recalc":true},
+{"no":15,"pol":"KT 8992 ZC","su":"OFF HIRE","alat":"HLV2253","ssc":"023/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":16,"pol":"KT 8027 YV","su":"OFF HIRE","alat":"HLV2554","ssc":"025/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":17,"pol":"KT 8744 ZI","su":"ON HIRE","alat":"HLV2449","ssc":"021/DHKB-SSC/VII/2026","sbc":"016/DHKB-SBC/X/2026","stc":"016/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":18,"pol":"KT 8443 ZB","su":"OFF HIRE","alat":"HLV2259","ssc":"020/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":19,"pol":"KT 8534 ZH","su":"ON HIRE","alat":"HLV2255","ssc":"023/DHKB-SSC/VII/2026","sbc":"018/DHKB-SBC/X/2026","stc":"018/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":20,"pol":"KT 2219 YY","su":"ON HIRE","alat":"HLV2250","ssc":"024/DHKB-SSC/VII/2026","sbc":"019/DHKB-SBC/X/2026","stc":"019/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":21,"pol":null,"su":"ON HIRE","alat":"FT1155","ssc":"015/DHKB-SSC/VII/2026","sbc":"025/DHKB-STC/X/2026","stc":null,"merk":"MERCY","model":"MERCY AXOR2528","type":"FUEL TRUCK","dept":"WHS","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":22,"pol":null,"su":"ON HIRE","alat":"GS1323","ssc":"019/DHKB-SSC/VII/2026","sbc":"026/DHKB-STC/X/2026","stc":null,"merk":"PERKINS","model":"GS 60 KVA","type":"GANSET","dept":"PLM","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":23,"pol":null,"su":"ON HIRE","alat":"GS1288","ssc":"016/DHKB-SSC/VII/2026","sbc":"027/DHKB-STC/X/2026","stc":null,"merk":"PERKINS","model":"GS 80 KVA","type":"GANSET","dept":"PLM","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":24,"pol":null,"su":"ON HIRE","alat":"GS1304","ssc":"018/DHKB-SSC/VII/2026","sbc":"028/DHKB-STC/X/2026","stc":null,"merk":"PERKINS","model":"GS 60 KVA","type":"GANSET","dept":"PLM","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":25,"pol":null,"su":"ON HIRE","alat":"GS1290","ssc":"017/DHKB-SSC/VII/2026","sbc":"029/DHKB-STC/X/2026","stc":null,"merk":"CATERPILLAR","model":"DE155 GS 150 KVA","type":"GANSET","dept":"PLM","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-16","exp":"2027-07-16","recalc":true},
+{"no":26,"pol":"W 7049 UO","su":"ON HIRE","alat":"HLV5178 (BUS)","ssc":"026/DHKB-SSC/VII/2026","sbc":"024/DHKB-STC/X/2026","stc":"022/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"CANTER FE84G","type":"BUS","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT. RPM","last":"2026-07-19","exp":"2027-07-19","recalc":true},
+{"no":27,"pol":"W 7029 UO","su":"ON HIRE","alat":"HLV5177 (BUS)","ssc":"027/DHKB-SSC/VII/2026","sbc":null,"stc":"023/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"CANTER FE84G","type":"BUS","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT. RPM","last":"2026-07-19","exp":"2027-07-19","recalc":true},
+{"no":28,"pol":"KT 8752 ZO","su":"ON HIRE","alat":"HLV2300","ssc":"029/DHKB-SSC/VII/2026","sbc":"022/DHKB-SBC/X/2026","stc":"025/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-24","exp":"2027-07-24","recalc":true},
+{"no":29,"pol":"KT 8753 ZO","su":"ON HIRE","alat":"HLV2301","ssc":"030/DHKB-SSC/VII/2026","sbc":"023/DHKB-SBC/X/2026","stc":"026/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-24","exp":"2027-07-24","recalc":true},
+{"no":30,"pol":"KT 8754 ZO","su":"ON HIRE","alat":"HLV2302","ssc":"031/DHKB-SSC/VII/2026","sbc":"024/DHKB-SBC/X/2026","stc":"027/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-24","exp":"2027-07-24","recalc":true},
+{"no":31,"pol":"KT 8755 ZO","su":"ON HIRE","alat":"HLV2303","ssc":"032/DHKB-SSC/VII/2026","sbc":"025/DHKB-SBC/X/2026","stc":"028/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-24","exp":"2027-07-24","recalc":true},
+{"no":32,"pol":"KT 8756 ZO","su":"ON HIRE","alat":"HLV2304","ssc":"033/DHKB-SSC/VII/2026","sbc":"026/DHKB-SBC/X/2026","stc":"029/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-07-24","exp":"2027-07-24","recalc":true},
+{"no":33,"pol":"KT 8980 LM","su":"ON HIRE","alat":"PSD004","ssc":"034/DHKB-SSC/VII/2026","sbc":null,"stc":"024/DHKB-STC/X/2026","merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"PLM","pemilik":"PLM-VENDOR","perusahaan":"PT.PARTSINDO","last":"2026-07-23","exp":"2027-07-23","recalc":true},
+{"no":34,"pol":"DA 8618 ZQ","su":"OFF HIRE","alat":"DGP001","ssc":"035/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"HCM","pemilik":"HCM-DGP","perusahaan":"PT.DGP","last":"2026-07-29","exp":"2027-07-29","recalc":true},
+{"no":35,"pol":"DA 1523 WQ","su":"ON HIRE","alat":"LV001","ssc":"058/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"PAJERO","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":36,"pol":"DA 1522 WQ","su":"ON HIRE","alat":"LV002","ssc":"059/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"PAJERO","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":37,"pol":"KT 8158 WD","su":"ON HIRE","alat":"LV003","ssc":"060/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"TRITON 2,4 L","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":38,"pol":"KT 8952 SN","su":"ON HIRE","alat":"LV005","ssc":"061/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":39,"pol":"KT 8955 SN","su":"ON HIRE","alat":"LV006","ssc":"062/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":40,"pol":"KT 8534 ZH","su":"ON HIRE","alat":"LV007","ssc":"063/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON 2,4 L","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":41,"pol":"KT 8992 ZC","su":"ON HIRE","alat":"LV008","ssc":"064/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":42,"pol":"KT 8612 ZA","su":"ON HIRE","alat":"LV009","ssc":"065/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":43,"pol":null,"su":"ON HIRE","alat":"HDT2001","ssc":"036/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":44,"pol":null,"su":"ON HIRE","alat":"HDT2002","ssc":"037/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":45,"pol":null,"su":"ON HIRE","alat":"HDT2003","ssc":"038/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":46,"pol":null,"su":"ON HIRE","alat":"HDT2004","ssc":"039/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":47,"pol":null,"su":"ON HIRE","alat":"HDT2005","ssc":"040/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-03","exp":"2027-08-03","recalc":true},
+{"no":48,"pol":null,"su":"ON HIRE","alat":"HDT2006","ssc":"041/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":49,"pol":null,"su":"ON HIRE","alat":"HDT2007","ssc":"042/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":50,"pol":null,"su":"ON HIRE","alat":"HDT2008","ssc":"043/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":51,"pol":null,"su":"ON HIRE","alat":"HDT2009","ssc":"044/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIUGONG","model":"DW105","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM-IBP","perusahaan":"PT.DHKB-INTRACO","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":52,"pol":null,"su":"ON HIRE","alat":"MMU-HDT1212","ssc":"080/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"VOLVO","model":"MMU/EDU","type":"DUMP TRUCK","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":53,"pol":null,"su":"ON HIRE","alat":"MMU-HDT1213","ssc":"081/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"VOLVO","model":"MMU/EDU","type":"DUMP TRUCK","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":54,"pol":null,"su":"ON HIRE","alat":"HLF1045","ssc":"082/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"FORKLIFT","type":"FORKLIFT","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":55,"pol":null,"su":"ON HIRE","alat":"TD1311","ssc":"054/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"PR756","type":"TRACK DOZER","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":56,"pol":null,"su":"ON HIRE","alat":"TD1312","ssc":"055/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"PR756","type":"TRACK DOZER","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":57,"pol":null,"su":"ON HIRE","alat":"EX3059","ssc":"082/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"PC1250","type":"EXCAVATOR","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":58,"pol":null,"su":"ON HIRE","alat":"EX1403","ssc":"082/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SANY PC500","type":"EXCAVATOR","dept":"MOD","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":59,"pol":null,"su":"ON HIRE","alat":"HLV2265","ssc":"077/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-04","exp":"2027-08-04","recalc":true},
+{"no":60,"pol":null,"su":"ON HIRE","alat":"HDT2010","ssc":"122/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":61,"pol":null,"su":"ON HIRE","alat":"HDT2012","ssc":"046/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":62,"pol":null,"su":"ON HIRE","alat":"HDT2016","ssc":"049/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-14","exp":"2027-08-14","recalc":true},
+{"no":63,"pol":null,"su":"ON HIRE","alat":"HDT2017","ssc":"048/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":64,"pol":null,"su":"ON HIRE","alat":"HDT2018","ssc":"126/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":65,"pol":null,"su":"ON HIRE","alat":"HDT2021","ssc":"125/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":66,"pol":null,"su":"ON HIRE","alat":"CT1084","ssc":"056/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SCC 500 TB","type":"MOBILE CRANE","dept":"WHS","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-08","exp":"2027-08-08","recalc":true},
+{"no":67,"pol":null,"su":"ON HIRE","alat":"CT1091","ssc":"057/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MERCY","model":"M2528","type":"CRANE TRUCK","dept":"WHS","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-28","exp":"2027-08-28","recalc":true},
+{"no":68,"pol":null,"su":"ON HIRE","alat":"HDR2021","ssc":"079/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":null,"model":"D245S","type":"DRILLING","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-05","exp":"2027-08-05","recalc":true},
+{"no":69,"pol":null,"su":"ON HIRE","alat":"HDR2020","ssc":"078/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":null,"model":"D245S","type":"DRILLING","dept":"MED-HMSI","pemilik":"PLM-HMSI","perusahaan":"PT.HMSI (HANWA)","last":"2026-08-05","exp":"2027-08-05","recalc":true},
+{"no":70,"pol":null,"su":"ON HIRE","alat":"HLV2261","ssc":"083/DHKB-SSC/VIII/2026","sbc":"027/DHKB-SBC/X/2026","stc":"030/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-05","exp":"2027-08-05","recalc":true},
+{"no":71,"pol":null,"su":"ON HIRE","alat":"HLV2262","ssc":"084/DHKB-SSC/VIII/2026","sbc":"028/DHKB-SBC/X/2026","stc":"031/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-05","exp":"2027-08-05","recalc":true},
+{"no":72,"pol":null,"su":"ON HIRE","alat":"HLV2263","ssc":"085/DHKB-SSC/VIII/2026","sbc":"029/DHKB-SBC/X/2026","stc":"032/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PROJECT","pemilik":"PLM","perusahaan":"PT.DHRS","last":"2026-08-05","exp":"2027-08-05","recalc":true},
+{"no":73,"pol":null,"su":"ON HIRE","alat":"HLV5179 (BUS)","ssc":"028/DHKB-SSC/VII/2026","sbc":null,"stc":"021/DHKB-STC/X/2026","merk":"HOMAN","model":null,"type":"BUS","dept":"HRD-RPM","pemilik":"PLM-RPM","perusahaan":"PT. RPM","last":"2026-07-17","exp":"2027-07-17","recalc":true},
+{"no":74,"pol":null,"su":"ON HIRE","alat":"SIS001 LV","ssc":"086/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"MED-SIS","pemilik":"PLM-SIS","perusahaan":"PT. SIS","last":"2026-08-07","exp":"2027-08-07","recalc":true},
+{"no":75,"pol":null,"su":"ON HIRE","alat":"HLP1317","ssc":"088/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIGHT COVERAGE","model":"X START/ 4X4 15 W","type":"LIGHTING PLANT","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-10","exp":"2027-08-10","recalc":true},
+{"no":76,"pol":null,"su":"ON HIRE","alat":"HLP1318","ssc":"089/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIGHT COVERAGE","model":"X START/ 4X4 15 W","type":"LIGHTING PLANT","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-10","exp":"2027-08-10","recalc":true},
+{"no":77,"pol":null,"su":"ON HIRE","alat":"HLP1319","ssc":"090/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIGHT COVERAGE","model":"X START/ 4X4 15 W","type":"LIGHTING PLANT","dept":"MOD","pemilik":"PLM","perusahaan":"PT. DHRS","last":"2026-08-10","exp":"2027-08-10","recalc":true},
+{"no":78,"pol":null,"su":"ON HIRE","alat":"MCP004 (LV)","ssc":"087/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":"PLM-MCP","pemilik":"PLM-MCP","perusahaan":"PT.MCP","last":"2026-08-08","exp":"2027-08-08","recalc":true},
+{"no":79,"pol":null,"su":"ON HIRE","alat":"HLV5173 (BUS)","ssc":"091/DHKB-SSC/VII/2026","sbc":null,"stc":"033/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"CANTER FE84G","type":"BUS","dept":"PT. RPM","pemilik":null,"perusahaan":"PT.RPM","last":"2026-08-12","exp":"2027-08-12","recalc":true},
+{"no":80,"pol":null,"su":"ON HIRE","alat":"HDT2011","ssc":"123/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":"PT. DHRS","pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":81,"pol":null,"su":"ON HIRE","alat":"HDT2013","ssc":"124/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":82,"pol":null,"su":"ON HIRE","alat":"HDT2014","ssc":"105/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":83,"pol":null,"su":"ON HIRE","alat":"HDT2015","ssc":"106/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":84,"pol":null,"su":"ON HIRE","alat":"HDT2019","ssc":"107/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":85,"pol":null,"su":"ON HIRE","alat":"HDT2020","ssc":"108/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":86,"pol":null,"su":"ON HIRE","alat":"HDT2022","ssc":"109/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":87,"pol":null,"su":"ON HIRE","alat":"HDT2023","ssc":"127/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":88,"pol":null,"su":"ON HIRE","alat":"HDT2024","ssc":"110/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-21","exp":"2027-08-21","recalc":true},
+{"no":89,"pol":null,"su":"ON HIRE","alat":"HDT2025","ssc":"128/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":90,"pol":null,"su":"ON HIRE","alat":"HDT2026","ssc":"129/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":91,"pol":null,"su":"ON HIRE","alat":"HDT2027","ssc":"111/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-21","exp":"2027-08-21","recalc":true},
+{"no":92,"pol":null,"su":"ON HIRE","alat":"HDT2028","ssc":"130/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":93,"pol":null,"su":"ON HIRE","alat":"HDT2029","ssc":"131/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-24","exp":"2027-08-24","recalc":true},
+{"no":94,"pol":null,"su":"ON HIRE","alat":"HEX4039","ssc":"154/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"R9200","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":95,"pol":null,"su":"ON HIRE","alat":"HEX4040","ssc":"095/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"R9200","type":"EXCAVATOR","dept":"PLM","pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":96,"pol":null,"su":"ON HIRE","alat":"HDT2030","ssc":"155/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":97,"pol":null,"su":"ON HIRE","alat":"HDT2031","ssc":"156/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":98,"pol":null,"su":"ON HIRE","alat":"HDT2032","ssc":"157/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":99,"pol":null,"su":"ON HIRE","alat":"HDT2033","ssc":"158/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":100,"pol":null,"su":"ON HIRE","alat":"HDT2034","ssc":"159/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":101,"pol":null,"su":"ON HIRE","alat":"HDT2035","ssc":"160/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":102,"pol":null,"su":"ON HIRE","alat":"HDT2036","ssc":"161/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":103,"pol":null,"su":"ON HIRE","alat":"HDT2037","ssc":"162/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":104,"pol":null,"su":"ON HIRE","alat":"HDT2038","ssc":"163/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":105,"pol":null,"su":"ON HIRE","alat":"HDT2039","ssc":"164/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"KOMATSHU","model":"HD785","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":106,"pol":null,"su":"ON HIRE","alat":"LV-DHI079","ssc":"171/DHKB-SSC/IX/2027","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHI","last":"2026-09-07","exp":"2027-09-07","recalc":true},
+{"no":107,"pol":null,"su":"ON HIRE","alat":"HWT2074","ssc":"133/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SKT80S","type":"WATER TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-25","exp":"2027-08-25","recalc":true},
+{"no":108,"pol":null,"su":"ON HIRE","alat":"HWT2075","ssc":"132/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SANY","model":"SKT80S","type":"WATER TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-25","exp":"2027-08-25","recalc":true},
+{"no":109,"pol":null,"su":"ON HIRE","alat":"HGS1352","ssc":"104/DH-SSC/VIII/2026","sbc":null,"stc":null,"merk":"CUMMINS","model":"SILENT 400KVA","type":"GANSET","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":110,"pol":null,"su":"ON HIRE","alat":"HGS1353","ssc":"103/DH-SSC/VIII/2026","sbc":null,"stc":null,"merk":"CUMMINS","model":"SILENT 400KVA","type":"GANSET","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":111,"pol":null,"su":"ON HIRE","alat":"CP1138","ssc":"185/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"ELGY","model":"PG380-200","type":"AIR COMPRESSOR","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-08-25","exp":"2027-08-25","recalc":true},
+{"no":112,"pol":null,"su":"ON HIRE","alat":"WM2127","ssc":"186/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"SIMPSON","model":"CPCBII","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-08-25","exp":"2027-08-25","recalc":true},
+{"no":113,"pol":null,"su":"ON HIRE","alat":"LT3047","ssc":"136/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"LUBE TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-08-28","exp":"2027-08-28","recalc":true},
+{"no":114,"pol":null,"su":"OFF HIRE","alat":"LV TPB001","ssc":"094/DH-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-TPB","last":"2026-08-21","exp":"2027-08-21","recalc":true},
+{"no":115,"pol":null,"su":"ON HIRE","alat":"HLV2476","ssc":"093/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-15","exp":"2027-08-15","recalc":true},
+{"no":116,"pol":null,"su":"ON HIRE","alat":"HLV2478","ssc":"092/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-15","exp":"2027-08-15","recalc":true},
+{"no":117,"pol":null,"su":"ON HIRE","alat":"TH1013","ssc":"096/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MTX1440","model":"MANITOU","type":"TIRE HANDLER","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":118,"pol":null,"su":"ON HIRE","alat":"HCP1162","ssc":"097/DHKB-SSC/VII/2026","sbc":null,"stc":null,"merk":"KAESAR","model":"M100","type":"COMPRESOR","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":119,"pol":null,"su":"ON HIRE","alat":"HLP1590","ssc":"102/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"TRIM","model":null,"type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-20","exp":"2027-08-20","recalc":true},
+{"no":120,"pol":null,"su":"ON HIRE","alat":"GR3046","ssc":"134/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"CAT14M-3","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-28","exp":"2027-08-28","recalc":true},
+{"no":121,"pol":null,"su":"ON HIRE","alat":"GR3050","ssc":"135/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"CAT14M-3","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-28","exp":"2027-08-28","recalc":true},
+{"no":122,"pol":null,"su":"ON HIRE","alat":"DT1336","ssc":"112/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":123,"pol":null,"su":"ON HIRE","alat":"DT1359","ssc":"113/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":124,"pol":null,"su":"ON HIRE","alat":"DT1362","ssc":"114/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":125,"pol":null,"su":"ON HIRE","alat":"DT1403","ssc":"115/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":126,"pol":null,"su":"ON HIRE","alat":"DT1406","ssc":"116/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":127,"pol":null,"su":"ON HIRE","alat":"DT1425","ssc":"117/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":128,"pol":null,"su":"ON HIRE","alat":"DT1353","ssc":"118/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":129,"pol":null,"su":"ON HIRE","alat":"DT1544","ssc":"119/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":130,"pol":null,"su":"ON HIRE","alat":"DT1545","ssc":"120/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":131,"pol":null,"su":"ON HIRE","alat":"DT1583","ssc":"121/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SCANIA","model":"P360","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-08-22","exp":"2027-08-22","recalc":true},
+{"no":132,"pol":null,"su":"ON HIRE","alat":"HDT1117","ssc":"138/DHKB-SSC/IX/2026","sbc":"034/DHKB-SBC/X/2026","stc":"039/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":133,"pol":null,"su":"ON HIRE","alat":"HDT1118","ssc":"139/DHKB-SSC/IX/2026","sbc":"035/DHKB-SBC/X/2026","stc":"040/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":134,"pol":null,"su":"ON HIRE","alat":"HDT1119","ssc":"140/DHKB-SSC/IX/2026","sbc":"036/DHKB-SBC/X/2026","stc":"041/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":135,"pol":null,"su":"ON HIRE","alat":"HDT1120","ssc":"141/DHKB-SSC/IX/2026","sbc":"037/DHKB-SBC/X/2026","stc":"042/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":136,"pol":null,"su":"ON HIRE","alat":"HDT1121","ssc":"142/DHKB-SSC/IX/2026","sbc":"038/DHKB-SBC/X/2026","stc":"043/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":137,"pol":null,"su":"ON HIRE","alat":"HDT1122","ssc":"143/DHKB-SSC/IX/2026","sbc":"039/DHKB-SBC/X/2026","stc":"044/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":138,"pol":null,"su":"ON HIRE","alat":"HDT1123","ssc":"144/DHKB-SSC/IX/2026","sbc":"040/DHKB-SBC/X/2026","stc":"045/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":139,"pol":null,"su":"ON HIRE","alat":"HDT1127","ssc":"145/DHKB-SSC/IX/2026","sbc":"041/DHKB-SBC/X/2026","stc":"046/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":140,"pol":null,"su":"ON HIRE","alat":"HDT1126","ssc":"146/DHKB-SSC/IX/2026","sbc":"042/DHKB-SBC/X/2026","stc":"047/DHKB-STC/X/2026","merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":141,"pol":null,"su":"OFF HIRE","alat":"DGP001 LV","ssc":"151/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":"PT.DHKB","pemilik":null,"perusahaan":"PT. DGP","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":142,"pol":null,"su":"ON HIRE","alat":"LT3049","ssc":"153/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"FAW","model":"FD375CG (6x4)_049","type":"TYRE TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-09-03","exp":"2027-09-03","recalc":true},
+{"no":143,"pol":null,"su":"ON HIRE","alat":"HLV2392","ssc":"147/DHKB-SSC/IX/2026","sbc":"030/DHKB-SBC/X/2026","stc":"035/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-01","exp":"2027-09-01","recalc":true},
+{"no":144,"pol":null,"su":"ON HIRE","alat":"HLV2393","ssc":"148/DHKB-SSC/IX/2026","sbc":"031/DHKB-SBC/X/2026","stc":"036/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-01","exp":"2027-09-01","recalc":true},
+{"no":145,"pol":null,"su":"ON HIRE","alat":"HLV2394","ssc":"149/DHKB-SSC/IX/2026","sbc":"032/DHKB-SBC/X/2026","stc":"037/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-01","exp":"2027-09-01","recalc":true},
+{"no":146,"pol":null,"su":"ON HIRE","alat":"HLV2395","ssc":"150/DHKB-SSC/IX/2026","sbc":"033/DHKB-SBC/X/2026","stc":"038/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-01","exp":"2027-09-01","recalc":true},
+{"no":147,"pol":null,"su":"ON HIRE","alat":"HPU3389","ssc":"184/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"PUMP KSB","model":"DND200","type":"POMPA","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-MED","last":"2026-09-15","exp":"2027-09-15","recalc":true},
+{"no":148,"pol":null,"su":"ON HIRE","alat":"HPU3388","ssc":"183/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"PUMP KSB","model":"DND200","type":"POMPA","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-MED","last":"2026-09-15","exp":"2027-09-15","recalc":true},
+{"no":149,"pol":null,"su":"ON HIRE","alat":"HPU3383","ssc":"152/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"PUMP KSB","model":"DND200","type":"POMPA","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-MED","last":"2026-09-05","exp":"2027-09-05","recalc":true},
+{"no":150,"pol":null,"su":"ON HIRE","alat":"HLP1586","ssc":"98/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SEMBRANI","model":"LTX12000","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-SEMBRANI","last":"2026-09-05","exp":"2027-09-05","recalc":true},
+{"no":151,"pol":null,"su":"ON HIRE","alat":"HLP1587","ssc":"99/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SEMBRANI","model":"LTX12000","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-SEMBRANI","last":"2026-09-14","exp":"2027-09-14","recalc":true},
+{"no":152,"pol":null,"su":"ON HIRE","alat":"HLP1588","ssc":"100/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SEMBRANI","model":"LTX12000","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-SEMBRANI","last":"2026-09-05","exp":"2027-09-05","recalc":true},
+{"no":153,"pol":null,"su":"ON HIRE","alat":"HLP1589","ssc":"101/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"SEMBRANI","model":"LTX12000","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-SEMBRANI","last":"2026-09-14","exp":"2027-09-14","recalc":true},
+{"no":154,"pol":null,"su":"ON HIRE","alat":"HLV5244 (BUS)","ssc":"137/DHKB-SSC/VIII/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"CANTER FE84G","type":"BUS/MANHUL","dept":"PT.RPM","pemilik":null,"perusahaan":"PT.RPM","last":"2026-08-30","exp":"2027-08-30","recalc":true},
+{"no":155,"pol":null,"su":"ON HIRE","alat":"HLV5045 (BUS)","ssc":"168/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"CANTER FE84G","type":"BUS/MANHUL","dept":null,"pemilik":null,"perusahaan":"PT.RPM","last":"2026-09-09","exp":"2027-09-09","recalc":true},
+{"no":156,"pol":null,"su":"ON HIRE","alat":"HWM1039","ssc":"166/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"LIONCOLN","model":"650AMP","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-09-09","exp":"2027-09-09","recalc":true},
+{"no":157,"pol":null,"su":"ON HIRE","alat":"HCN1109","ssc":"169/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":null,"type":"CRANE TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHRS","last":"2026-09-09","exp":"2027-09-09","recalc":true},
+{"no":158,"pol":null,"su":"ON HIRE","alat":"HEX4042","ssc":"169/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"HITACHI","model":"EX2000-7","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-14","exp":"2027-09-14","recalc":true},
+{"no":159,"pol":null,"su":"ON HIRE","alat":"HEX4043","ssc":"170/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"HITACHI","model":"EX2000-7","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-14","exp":"2027-09-14","recalc":true},
+{"no":160,"pol":null,"su":"ON HIRE","alat":"HTD2036","ssc":"172/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"DZ-D9","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":161,"pol":null,"su":"ON HIRE","alat":"HTD2037","ssc":"173/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"DZ-D9","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":162,"pol":null,"su":"ON HIRE","alat":"HTD2038","ssc":"174/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"DZ-D9","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":163,"pol":null,"su":"ON HIRE","alat":"HTD2039","ssc":"175/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"DZ-D9","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":164,"pol":null,"su":"ON HIRE","alat":"HGR4095","ssc":"176/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"16GC","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":165,"pol":null,"su":"ON HIRE","alat":"HGR4096","ssc":"177/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"16GC","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":166,"pol":null,"su":"ON HIRE","alat":"HGR4097","ssc":"178/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"16GC","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":167,"pol":null,"su":"ON HIRE","alat":"HGR4098","ssc":"179/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"16GC","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":168,"pol":null,"su":"ON HIRE","alat":"HCM1076","ssc":"180/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"CS10GC","type":"COMPACT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":169,"pol":null,"su":"ON HIRE","alat":"HFT1145","ssc":"181/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"HINO","model":"RANGER FM260JD","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":170,"pol":null,"su":"ON HIRE","alat":"LV-LGMG007","ssc":"182/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-LGMG","last":"2026-09-16","exp":"2027-09-16","recalc":true},
+{"no":171,"pol":null,"su":"ON HIRE","alat":"FT1129","ssc":"188/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MERCY","model":"AXOR 2528","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-20","exp":"2027-09-20","recalc":true},
+{"no":172,"pol":null,"su":"ON HIRE","alat":"FT1132","ssc":"189/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MERCY","model":"AXOR 2528","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-20","exp":"2027-09-20","recalc":true},
+{"no":173,"pol":null,"su":"ON HIRE","alat":"ST1139","ssc":"189/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MERCY","model":"AXOR 2528C","type":"SERVICE TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-20","exp":"2027-09-20","recalc":true},
+{"no":174,"pol":null,"su":"ON HIRE","alat":"ST1141","ssc":"190/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MERCY","model":"AXOR 2528C","type":"SERVICE TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-20","exp":"2027-09-20","recalc":true},
+{"no":175,"pol":null,"su":"ON HIRE","alat":"LV PTL054","ssc":"191/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-LIEBHER","last":"2026-09-20","exp":"2027-09-20","recalc":true},
+{"no":176,"pol":null,"su":"ON HIRE","alat":"HPU3382","ssc":"001/DHKB-SSC?IX/2027","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"C4.4 CD225","type":"POMPA","dept":null,"pemilik":null,"perusahaan":"PT.DHKB-DHI","last":"2026-09-21","exp":"2027-09-21","recalc":true},
+{"no":177,"pol":null,"su":"ON HIRE","alat":"HCP1001","ssc":"192/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"XATS350","type":"COMPRESOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":178,"pol":null,"su":"ON HIRE","alat":"HCP1002","ssc":"193/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"XATS350","type":"COMPRESOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":179,"pol":null,"su":"ON HIRE","alat":"HCP1003","ssc":"194/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"XATS350","type":"COMPRESOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":180,"pol":null,"su":"ON HIRE","alat":"HCP1004","ssc":"195/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"XATS350","type":"COMPRESOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":181,"pol":null,"su":"ON HIRE","alat":"HCP1005","ssc":"196/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"XATS350","type":"COMPRESOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":182,"pol":null,"su":"ON HIRE","alat":"HLV2699","ssc":"197/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":183,"pol":null,"su":"ON HIRE","alat":"HLV2698","ssc":"198/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":184,"pol":null,"su":"ON HIRE","alat":"HLV4367","ssc":"199/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"PAJERO SPORT","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":185,"pol":null,"su":"ON HIRE","alat":"HLV2701","ssc":"200/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-24","exp":"2027-09-24","recalc":true},
+{"no":186,"pol":null,"su":"ON HIRE","alat":"HLV2714","ssc":null,"sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":null,"exp":null,"recalc":false},
+{"no":187,"pol":null,"su":"ON HIRE","alat":"HEX4041","ssc":"201/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"R.9200","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-25","exp":"2027-09-25","recalc":true},
+{"no":188,"pol":null,"su":"ON HIRE","alat":"EX1415","ssc":"202/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"SANY","model":"SY215C","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-27","exp":"2027-09-27","recalc":true},
+{"no":189,"pol":null,"su":"ON HIRE","alat":"HLV5548 (BUS)","ssc":"203/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"CANTER EURO","type":"BUS","dept":null,"pemilik":null,"perusahaan":"PT.RPM","last":"2026-09-28","exp":"2027-09-28","recalc":true},
+{"no":190,"pol":null,"su":"ON HIRE","alat":"HLV5478 (BUS)","ssc":"204/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"CANTER EURO","type":"BUS","dept":null,"pemilik":null,"perusahaan":"PT.RPM","last":"2026-09-28","exp":"2027-09-28","recalc":true},
+{"no":191,"pol":null,"su":"ON HIRE","alat":"HWT2076","ssc":"205/DHKB-SSC/IX/2026","sbc":null,"stc":null,"merk":"HINO","model":"FM500","type":"WATER TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-30","exp":"2027-09-30","recalc":true},
+{"no":192,"pol":null,"su":"ON HIRE","alat":"LP1504","ssc":"206/DHKB-SSC/IX/2027","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"LPV5","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-30","exp":"2027-09-30","recalc":true},
+{"no":193,"pol":null,"su":"ON HIRE","alat":"LP1512","ssc":"207/DHKB-SSC/IX/2028","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"LPV5","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-30","exp":"2027-09-30","recalc":true},
+{"no":194,"pol":null,"su":"ON HIRE","alat":"LP1507","ssc":"208/DHKB-SSC/IX/2029","sbc":null,"stc":null,"merk":"ALTAS COPCO","model":"LPV5","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-09-30","exp":"2027-09-30","recalc":true},
+{"no":195,"pol":null,"su":"ON HIRE","alat":"LV-TPB002","ssc":"216/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.TPB","last":"2026-10-01","exp":"2027-10-01","recalc":true},
+{"no":196,"pol":null,"su":"ON HIRE","alat":"HD2343","ssc":"213/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-02","exp":"2027-10-02","recalc":true},
+{"no":197,"pol":null,"su":"ON HIRE","alat":"HD2356","ssc":"212/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-02","exp":"2027-10-02","recalc":true},
+{"no":198,"pol":null,"su":"ON HIRE","alat":"HD2359","ssc":"209/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-02","exp":"2027-10-02","recalc":true},
+{"no":199,"pol":null,"su":"ON HIRE","alat":"HD2368","ssc":"211/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-02","exp":"2027-10-02","recalc":true},
+{"no":200,"pol":null,"su":"ON HIRE","alat":"HD2440","ssc":"210/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-02","exp":"2027-10-02","recalc":true},
+{"no":201,"pol":null,"su":"ON HIRE","alat":"HEX1395","ssc":"214/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"COBELCO","model":"SK330","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-02","exp":"2027-10-02","recalc":true},
+{"no":202,"pol":null,"su":"ON HIRE","alat":"HEX1396","ssc":"215/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"COBELCO","model":"SK330","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-02","exp":"2027-10-02","recalc":true},
+{"no":203,"pol":null,"su":"ON HIRE","alat":"LV-UT201","ssc":"217/DHKB-SSC/X/2027","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.UT","last":"2026-10-03","exp":"2027-10-03","recalc":true},
+{"no":204,"pol":null,"su":"ON HIRE","alat":"LV-UT301","ssc":"218/DHKB-SSC/X/2028","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.UT","last":"2026-10-03","exp":"2027-10-03","recalc":true},
+{"no":205,"pol":null,"su":"ON HIRE","alat":"LV-UT304","ssc":"219/DHKB-SSC/X/2029","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.UT","last":"2026-10-03","exp":"2027-10-03","recalc":true},
+{"no":206,"pol":null,"su":"ON HIRE","alat":"DT2404","ssc":"225/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":207,"pol":null,"su":"ON HIRE","alat":"DT2375","ssc":"223/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":208,"pol":null,"su":"ON HIRE","alat":"DT2407","ssc":"222/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":209,"pol":null,"su":"ON HIRE","alat":"DT2361","ssc":"220/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":210,"pol":null,"su":"ON HIRE","alat":"DT2402","ssc":"232/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-05","exp":"2027-10-05","recalc":true},
+{"no":211,"pol":null,"su":"ON HIRE","alat":"DT2444","ssc":"228/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":212,"pol":null,"su":"ON HIRE","alat":"DT2340","ssc":"231/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-05","exp":"2027-10-05","recalc":true},
+{"no":213,"pol":null,"su":"ON HIRE","alat":"DT2445","ssc":"227/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":214,"pol":null,"su":"ON HIRE","alat":"DT2403","ssc":"226/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":215,"pol":null,"su":"ON HIRE","alat":"DT2355","ssc":"233/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-05","exp":"2027-10-05","recalc":true},
+{"no":216,"pol":null,"su":"ON HIRE","alat":"DT2357","ssc":"221/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":217,"pol":null,"su":"ON HIRE","alat":"DT2360","ssc":"229/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-05","exp":"2027-10-05","recalc":true},
+{"no":218,"pol":null,"su":"ON HIRE","alat":"DT2371","ssc":"224/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-04","exp":"2027-10-04","recalc":true},
+{"no":219,"pol":null,"su":"ON HIRE","alat":"DT2408","ssc":"230/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-05","exp":"2027-10-05","recalc":true},
+{"no":220,"pol":null,"su":"ON HIRE","alat":"DT2338","ssc":"237/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":221,"pol":null,"su":"ON HIRE","alat":"DT2342","ssc":"279/DHKB-SSC/X/2027","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":222,"pol":null,"su":"ON HIRE","alat":"DT2344","ssc":"238/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":223,"pol":null,"su":"ON HIRE","alat":"DT2358","ssc":"239/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":224,"pol":null,"su":"ON HIRE","alat":"DT2367","ssc":"240/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":225,"pol":null,"su":"ON HIRE","alat":"DT2369","ssc":"241/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":226,"pol":null,"su":"ON HIRE","alat":"DT2374","ssc":"242/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":227,"pol":null,"su":"ON HIRE","alat":"HWT2073","ssc":"243/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HINO","model":"FM500","type":"WATER TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":228,"pol":null,"su":"ON HIRE","alat":"LV-010","ssc":"235/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.HMSI (HANWA)","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":229,"pol":null,"su":"ON HIRE","alat":"LV-011","ssc":"236/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.HMSI (HANWA)","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":230,"pol":null,"su":"ON HIRE","alat":"HLV2499","ssc":"244/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-09","exp":"2027-10-09","recalc":true},
+{"no":231,"pol":null,"su":"ON HIRE","alat":"HLV2500","ssc":"245/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-09","exp":"2027-10-09","recalc":true},
+{"no":232,"pol":null,"su":"ON HIRE","alat":"HLV2501","ssc":"246/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-09","exp":"2027-10-09","recalc":true},
+{"no":233,"pol":null,"su":"ON HIRE","alat":"HLV2345","ssc":"247/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-09","exp":"2027-10-09","recalc":true},
+{"no":234,"pol":null,"su":"ON HIRE","alat":"HDT1128","ssc":"248/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":235,"pol":null,"su":"ON HIRE","alat":"HDT1129","ssc":"249/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":236,"pol":null,"su":"ON HIRE","alat":"HDT1130","ssc":"250/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":237,"pol":null,"su":"ON HIRE","alat":"HDT1131","ssc":"251/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":238,"pol":null,"su":"ON HIRE","alat":"HDT1132","ssc":"252/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":239,"pol":null,"su":"ON HIRE","alat":"HDT1133","ssc":"253/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":240,"pol":null,"su":"ON HIRE","alat":"HDT1134","ssc":"254/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":241,"pol":null,"su":"ON HIRE","alat":"HDT1135","ssc":"255/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":242,"pol":null,"su":"ON HIRE","alat":"HDT1136","ssc":"256/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":243,"pol":null,"su":"ON HIRE","alat":"HDT1137","ssc":"257/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":244,"pol":null,"su":"ON HIRE","alat":"HDT1138","ssc":"258/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":245,"pol":null,"su":"ON HIRE","alat":"HDT1139","ssc":"259/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HOWO","model":"SINO TRUCK TX480","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-10","exp":"2027-10-10","recalc":true},
+{"no":246,"pol":null,"su":"ON HIRE","alat":"DGP-001","ssc":"234/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MITSUBISHI","model":"TRITON DC HDX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DGP","last":"2026-10-08","exp":"2027-10-08","recalc":true},
+{"no":247,"pol":null,"su":"ON HIRE","alat":"HTD1328","ssc":"260/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"CATERPILAR","model":"DZ D8","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":248,"pol":null,"su":"ON HIRE","alat":"HTD1329","ssc":"261/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"CATERPILAR","model":"DZ D8","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":249,"pol":null,"su":"ON HIRE","alat":"HTD3001","ssc":"262/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"CATERPILAR","model":"DZ D10","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":250,"pol":null,"su":"ON HIRE","alat":"HGR4001","ssc":"263/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"CATERPILAR","model":"GR CAT 16GC","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":251,"pol":null,"su":"ON HIRE","alat":"HGR4002","ssc":"264/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"CATERPILAR","model":"GR CAT 16GC","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":252,"pol":null,"su":"ON HIRE","alat":"HDT2040","ssc":"265/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":253,"pol":null,"su":"ON HIRE","alat":"HDT2044","ssc":"266/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":254,"pol":null,"su":"ON HIRE","alat":"HDT2045","ssc":"267/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":255,"pol":null,"su":"ON HIRE","alat":"HDT2046","ssc":"268/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":256,"pol":null,"su":"ON HIRE","alat":"HDT2047","ssc":"269/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":257,"pol":null,"su":"ON HIRE","alat":"HDT2050","ssc":"270/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":258,"pol":null,"su":"ON HIRE","alat":"HDT2053","ssc":"271/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":259,"pol":null,"su":"ON HIRE","alat":"HDT2054","ssc":"272/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":260,"pol":null,"su":"ON HIRE","alat":"HDT2061","ssc":"273/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":261,"pol":null,"su":"ON HIRE","alat":"HDT2062","ssc":"274/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":262,"pol":null,"su":"ON HIRE","alat":"EX4028","ssc":"275/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"R.9200","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":263,"pol":null,"su":"ON HIRE","alat":"EX4029","ssc":"276/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"R.9201","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":264,"pol":null,"su":"ON HIRE","alat":"TD1115","ssc":"277/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"D155","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":265,"pol":null,"su":"ON HIRE","alat":"TD1310","ssc":"278/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"D155","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-11","exp":"2027-10-11","recalc":true},
+{"no":266,"pol":null,"su":"ON HIRE","alat":"HDT1140","ssc":"280/DHKB-SSC/X/2026","sbc":"F","stc":null,"merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-13","exp":"2027-10-13","recalc":true},
+{"no":267,"pol":null,"su":"ON HIRE","alat":"HDT1141","ssc":"281/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-13","exp":"2027-10-13","recalc":true},
+{"no":268,"pol":null,"su":"ON HIRE","alat":"HDT1142","ssc":"282/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-13","exp":"2027-10-13","recalc":true},
+{"no":269,"pol":null,"su":"ON HIRE","alat":"HDT1143","ssc":"283/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-13","exp":"2027-10-13","recalc":true},
+{"no":270,"pol":null,"su":"ON HIRE","alat":"HDT1144","ssc":"284/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SINOTRUCK","model":"HOWO NX400 6X4","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-13","exp":"2027-10-13","recalc":true},
+{"no":271,"pol":null,"su":"ON HIRE","alat":"LV-BLV7030","ssc":"285/DHKB-SSC/X/2026","sbc":null,"stc":"007/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.BMT","last":"2026-10-13","exp":"2027-10-13","recalc":true},
+{"no":272,"pol":null,"su":"ON HIRE","alat":"EX3099","ssc":"286/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"R984C","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-14","exp":"2027-10-14","recalc":true},
+{"no":273,"pol":null,"su":"ON HIRE","alat":"HEX1017","ssc":"287/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HITACHI","model":"AXIS 210-5G LC","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-14","exp":"2027-10-14","recalc":true},
+{"no":274,"pol":null,"su":"ON HIRE","alat":"HEX1018","ssc":"288/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"HITACHI","model":"AXIS 210-5G LC","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-14","exp":"2027-10-14","recalc":true},
+{"no":275,"pol":null,"su":"ON HIRE","alat":"HLV5311 (BUS)","ssc":"289/DHKB-SSC/X/2026","sbc":null,"stc":"008/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"CANTER FE84G","type":"BUS","dept":null,"pemilik":null,"perusahaan":"PT.RPM","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":276,"pol":null,"su":"ON HIRE","alat":"HLV5320 (BUS)","ssc":"290/DHKB-SSC/X/2026","sbc":null,"stc":"009/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"MANHUL","type":"BUS","dept":null,"pemilik":null,"perusahaan":"PT.RPM","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":277,"pol":null,"su":"ON HIRE","alat":"HLV4100","ssc":"291/DHKB-SSC/X/2026","sbc":null,"stc":"010/DHKB-STC/X/2026","merk":"TOYOTA","model":"FORTUNER","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":278,"pol":null,"su":"ON HIRE","alat":"WL1044","ssc":"292/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"XCMG","model":null,"type":"WHEEL LOADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":279,"pol":null,"su":"ON HIRE","alat":"TD1324","ssc":"293/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"PR-736","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":280,"pol":null,"su":"ON HIRE","alat":"HDT2041","ssc":"294/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":281,"pol":null,"su":"ON HIRE","alat":"HDT2042","ssc":"295/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":282,"pol":null,"su":"ON HIRE","alat":"HDT2043","ssc":"296/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":283,"pol":null,"su":"ON HIRE","alat":"HDT2048","ssc":"297/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":284,"pol":null,"su":"ON HIRE","alat":"HDT2051","ssc":"298/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":285,"pol":null,"su":"ON HIRE","alat":"HDT2052","ssc":"299/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":286,"pol":null,"su":"ON HIRE","alat":"HDT2055","ssc":"300/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":287,"pol":null,"su":"ON HIRE","alat":"HDT2056","ssc":"301/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":288,"pol":null,"su":"ON HIRE","alat":"HDT2063","ssc":"302/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":289,"pol":null,"su":"ON HIRE","alat":"HDT2064","ssc":"303/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH 100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-15","exp":"2027-10-15","recalc":true},
+{"no":290,"pol":null,"su":"ON HIRE","alat":"HGR4003","ssc":"306/DHKB-SSC/X/2026","sbc":null,"stc":"049/DHKB-STC/X/2026","merk":"KOMATSHU","model":"GD825A","type":"MOTOR GRADER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":291,"pol":null,"su":"ON HIRE","alat":"WT1111","ssc":"305/DHKB-SSC/X/2026","sbc":null,"stc":"048/DHKB-STC/X/2026","merk":"SITRACK","model":"C7H 6X6 20KL","type":"WASHING TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":292,"pol":null,"su":"ON HIRE","alat":"HWM1001","ssc":"307/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MILLER","model":"BLUE 600X","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":293,"pol":null,"su":"ON HIRE","alat":"HWM1002","ssc":"308/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MILLER","model":"BLUE 600X","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":294,"pol":null,"su":"ON HIRE","alat":"HWM1003","ssc":"309/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MILLER","model":"BLUE 600X","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":295,"pol":null,"su":"ON HIRE","alat":"HWM1004","ssc":"310/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MILLER","model":"BLUE 600X","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":296,"pol":null,"su":"ON HIRE","alat":"HWM1005","ssc":"311/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MILLER","model":"BLUE 600X","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":297,"pol":null,"su":"ON HIRE","alat":"HWM1006","ssc":"312/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"MILLER","model":"BLUE 600X","type":"WELDING MACHINE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":298,"pol":null,"su":"ON HIRE","alat":"LV003-TPB","ssc":"304/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.TPB","last":"2026-10-16","exp":"2027-10-16","recalc":true},
+{"no":299,"pol":null,"su":"ON HIRE","alat":"EX4027","ssc":"315/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"R.9200","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-17","exp":"2027-10-17","recalc":true},
+{"no":300,"pol":null,"su":"ON HIRE","alat":"HEX1004","ssc":"313/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SANY","model":"215c","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-17","exp":"2027-10-17","recalc":true},
+{"no":301,"pol":null,"su":"ON HIRE","alat":"HEX1005","ssc":"314/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SANY","model":"215c","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-17","exp":"2027-10-17","recalc":true},
+{"no":302,"pol":null,"su":"ON HIRE","alat":"HEX1006","ssc":"319/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SANY","model":"215c","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-18","exp":"2027-10-18","recalc":true},
+{"no":303,"pol":null,"su":"ON HIRE","alat":"HEX1001","ssc":"316/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SANY","model":"215c","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-18","exp":"2027-10-18","recalc":true},
+{"no":304,"pol":null,"su":"ON HIRE","alat":"HEX1002","ssc":"317/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SANY","model":"215c","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-18","exp":"2027-10-18","recalc":true},
+{"no":305,"pol":null,"su":"ON HIRE","alat":"HEX1003","ssc":"318/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SANY","model":"215c","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-18","exp":"2027-10-18","recalc":true},
+{"no":306,"pol":null,"su":"ON HIRE","alat":"HLV2483","ssc":"320/DHKB-SSC/X/2026","sbc":null,"stc":"050/DHKB-STC/X/2026","merk":"MITSUBISHI","model":"TRITON","type":"LIGHT VEHICLE","dept":"PT.BMT","pemilik":null,"perusahaan":"PT.SIMA","last":"2026-10-19","exp":"2027-10-19","recalc":true},
+{"no":307,"pol":null,"su":"ON HIRE","alat":"HEX4001","ssc":"321/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SANY","model":"SY-2000 H","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-23","exp":"2027-10-23","recalc":true},
+{"no":308,"pol":null,"su":"ON HIRE","alat":"HFT1001","ssc":"322/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"IVECO","model":"AD380T48WH 6X6","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-23","exp":"2027-10-23","recalc":true},
+{"no":309,"pol":null,"su":"ON HIRE","alat":"HFT1002","ssc":"323/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"IVECO","model":"AD380T48WH 6X6","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-23","exp":"2027-10-23","recalc":true},
+{"no":310,"pol":null,"su":"ON HIRE","alat":"HFT1003","ssc":"324/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"IVECO","model":"AD380T48WH 6X6","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-23","exp":"2027-10-23","recalc":true},
+{"no":311,"pol":null,"su":"ON HIRE","alat":"HFT1004","ssc":"325/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"IVECO","model":"AD380T48WH 6X6","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-23","exp":"2027-10-23","recalc":true},
+{"no":312,"pol":null,"su":"ON HIRE","alat":"HFT1005","ssc":"326/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"IVECO","model":"AD380T48WH 6X6","type":"FUEL TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-23","exp":"2027-10-23","recalc":true},
+{"no":313,"pol":null,"su":"ON HIRE","alat":"HWT2078","ssc":"327/DHKB-SSC/X/2026","sbc":"350/DHKB-SBC/X/2026","stc":"357/DHKB-STC/X/2026","merk":"HINO","model":"FM280","type":"WATER TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-25","exp":"2027-10-25","recalc":true},
+{"no":314,"pol":null,"su":"ON HIRE","alat":"HDT2065","ssc":"328/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":315,"pol":null,"su":"ON HIRE","alat":"HDT2066","ssc":"329/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":316,"pol":null,"su":"ON HIRE","alat":"HDT2067","ssc":"330/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":317,"pol":null,"su":"ON HIRE","alat":"HDT2068","ssc":"331/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":318,"pol":null,"su":"ON HIRE","alat":"HDT2069","ssc":"332/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":319,"pol":null,"su":"ON HIRE","alat":"HDT2070","ssc":"333/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":320,"pol":null,"su":"ON HIRE","alat":"HDT2071","ssc":"334/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":321,"pol":null,"su":"ON HIRE","alat":"HDT2072","ssc":"335/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":322,"pol":null,"su":"ON HIRE","alat":"HDT2073","ssc":"336/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":323,"pol":null,"su":"ON HIRE","alat":"HDT2074","ssc":"337/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":324,"pol":null,"su":"ON HIRE","alat":"HDT2075","ssc":"338/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":325,"pol":null,"su":"ON HIRE","alat":"HDT2076","ssc":"339/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":326,"pol":null,"su":"ON HIRE","alat":"HDT2077","ssc":"340/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":327,"pol":null,"su":"ON HIRE","alat":"HDT2078","ssc":"341/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":328,"pol":null,"su":"ON HIRE","alat":"HDT2079","ssc":"342/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":329,"pol":null,"su":"ON HIRE","alat":"HDT2080","ssc":"343/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":330,"pol":null,"su":"ON HIRE","alat":"HDT2081","ssc":"344/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":331,"pol":null,"su":"ON HIRE","alat":"HDT2082","ssc":"345/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":332,"pol":null,"su":"ON HIRE","alat":"HDT2083","ssc":"346/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":333,"pol":null,"su":"ON HIRE","alat":"HDT2084","ssc":"347/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LGMG","model":"RTH100","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-28","exp":"2027-10-28","recalc":true},
+{"no":334,"pol":null,"su":"ON HIRE","alat":"HEX1495","ssc":"348/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOBELCO","model":"SK330","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-27","exp":"2027-10-27","recalc":true},
+{"no":335,"pol":null,"su":"ON HIRE","alat":"HEX1496","ssc":"349/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOBELCO","model":"SK330","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-27","exp":"2027-10-27","recalc":true},
+{"no":336,"pol":null,"su":"ON HIRE","alat":"HTD1330","ssc":"350/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"CATERPILLAR","model":"D8","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-10-27","exp":"2027-10-27","recalc":true},
+{"no":337,"pol":null,"su":"ON HIRE","alat":"HDT2089","ssc":"351/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-01","exp":"2027-11-01","recalc":false},
+{"no":338,"pol":null,"su":"ON HIRE","alat":"HDT2090","ssc":"352/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-01","exp":"2027-11-01","recalc":false},
+{"no":339,"pol":null,"su":"ON HIRE","alat":"HDT2092","ssc":"353/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-01","exp":"2027-11-01","recalc":false},
+{"no":340,"pol":null,"su":"ON HIRE","alat":"HDT2093","ssc":"354/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-01","exp":"2027-11-01","recalc":false},
+{"no":341,"pol":null,"su":"ON HIRE","alat":"HDT2094","ssc":"355/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-01","exp":"2027-11-01","recalc":false},
+{"no":342,"pol":null,"su":"ON HIRE","alat":"HDT2095","ssc":"356/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-01","exp":"2027-11-01","recalc":false},
+{"no":343,"pol":null,"su":"ON HIRE","alat":"HDT2088","ssc":"357/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":344,"pol":null,"su":"ON HIRE","alat":"HDT2091","ssc":"358/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":345,"pol":null,"su":"ON HIRE","alat":"HDT2096","ssc":"359/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":346,"pol":null,"su":"ON HIRE","alat":"HDT2097","ssc":"360/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"HD785-7","type":"DUMP TRUCK","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":347,"pol":null,"su":"ON HIRE","alat":"LV LGMG 007","ssc":"361/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.LGMG","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":348,"pol":null,"su":"ON HIRE","alat":"HLP1001","ssc":"362/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SEMBRANI","model":"LTX12000","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":349,"pol":null,"su":"ON HIRE","alat":"HLP1003","ssc":"363/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SEMBRANI","model":"LTX12001","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":350,"pol":null,"su":"ON HIRE","alat":"HLP1004","ssc":"364/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"SEMBRANI","model":"LTX12002","type":"LIGHTING PLANT","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-02","exp":"2027-11-02","recalc":false},
+{"no":351,"pol":null,"su":"ON HIRE","alat":"HEX4003","ssc":"365/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"XCMG","model":"XE2000","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-04","exp":"2027-11-04","recalc":false},
+{"no":352,"pol":null,"su":"ON HIRE","alat":"HEX4004","ssc":"366/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"XCMG","model":"XE2001","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-04","exp":"2027-11-04","recalc":false},
+{"no":353,"pol":null,"su":"ON HIRE","alat":"HTD1326","ssc":"367/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"PR-756","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-03","exp":"2027-11-03","recalc":false},
+{"no":354,"pol":null,"su":"ON HIRE","alat":"HTD1327","ssc":"368/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"LIEBHEER","model":"PR-756","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-04","exp":"2027-11-04","recalc":false},
+{"no":355,"pol":null,"su":"ON HIRE","alat":"HLV2488","ssc":"369/DHKB-SSC/X/2026","sbc":"051/DHKB-SBC/XI/2026","stc":"058/DHKB-STC/XI/2026","merk":"TOYOTA","model":"HILUX","type":"LIGHT VEHICLE","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-03","exp":"2027-11-03","recalc":false},
+{"no":356,"pol":null,"su":"ON HIRE","alat":"HPU3427","ssc":"370/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"DIAMOND HIRE","model":"CD-150","type":"POMPA","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-04","exp":"2027-11-04","recalc":false},
+{"no":357,"pol":null,"su":"ON HIRE","alat":"HTD1331","ssc":"371/DHKB-SSC/X/2026","sbc":"052/DHKB-SBC/XI/2026","stc":"059/DHKB-STC/XI/2026","merk":"KOMATSU","model":"D - 65P","type":"TRACK DOZER","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-06","exp":"2027-11-06","recalc":false},
+{"no":358,"pol":null,"su":"ON HIRE","alat":"HEX1023","ssc":"372/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"PC - 210","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-06","exp":"2027-11-06","recalc":false},
+{"no":359,"pol":null,"su":"ON HIRE","alat":"HEX1016","ssc":"373/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"KOMATSU","model":"PC - 211","type":"EXCAVATOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-06","exp":"2027-11-06","recalc":false},
+{"no":360,"pol":null,"su":"ON HIRE","alat":"HCP1163","ssc":"374/DHKB-SSC/X/2026","sbc":null,"stc":null,"merk":"AIRMAN","model":"PDSG750VRS","type":"COMPRESOR","dept":null,"pemilik":null,"perusahaan":"PT.DHKB","last":"2026-11-06","exp":"2027-11-06","recalc":false}
+];
+  var C_AMBANG = 30; // reminder H-1 bulan sebelum expired
+  var C_ORDER = ["Aktif", "Segera Habis", "Kadaluarsa", "Belum Ada Tanggal", "OFF HIRE"];
+  var C_COL = { "Aktif": "#2E8B6A", "Segera Habis": "#E9A800", "Kadaluarsa": "#D14B3F", "Belum Ada Tanggal": "#8C8478", "OFF HIRE": "#8C8478" };
+  var C_CLS = { "Aktif": "b-ok", "Segera Habis": "b-warn", "Kadaluarsa": "b-bad", "Belum Ada Tanggal": "b-none", "OFF HIRE": "b-none" };
+  var CF = { q: "", t: "", s: "" }, csortK = "exp", csortD = 1;
+
+  function ccalc(d){
+    d.sisa = null;
+    if (d.exp){
+      var e = new Date(d.exp + "T00:00:00");
+      if (!isNaN(e.getTime())) d.sisa = Math.round((e - TODAY) / 864e5);
+    }
+    if (d.su === "OFF HIRE") d.status = "OFF HIRE";
+    else if (!d.last || d.sisa == null) d.status = "Belum Ada Tanggal";
+    else if (d.sisa < 0) d.status = "Kadaluarsa";
+    else if (d.sisa <= C_AMBANG) d.status = "Segera Habis";
+    else d.status = "Aktif";
+    return d;
+  }
+  COMM_DATA.forEach(ccalc);
+
+  function showTab(comm){
+    $("tabSert").hidden = comm;
+    $("tabComm").hidden = !comm;
+    $("tabBtnSert").classList.toggle("on", !comm);
+    $("tabBtnComm").classList.toggle("on", comm);
+    $("tabBtnSert").setAttribute("aria-selected", comm ? "false" : "true");
+    $("tabBtnComm").setAttribute("aria-selected", comm ? "true" : "false");
+    if (comm) crender();
+  }
+  $("tabBtnSert").addEventListener("click", function(){ showTab(false); });
+  $("tabBtnComm").addEventListener("click", function(){ showTab(true); });
+
+  function fillCType(){
+    var cnt = {};
+    COMM_DATA.forEach(function(d){ if (d.type) cnt[d.type] = (cnt[d.type] || 0) + 1; });
+    var ts = Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a] || (a < b ? -1 : 1); });
+    $("cfType").innerHTML = '<option value="">Semua type alat</option>' + ts.map(function(t){
+      return "<option" + (t === CF.t ? " selected" : "") + ">" + esc(t) + "</option>";
+    }).join("");
+  }
+  $("cfStatus").innerHTML = '<option value="">Semua status</option>' + C_ORDER.map(function(k){ return "<option>" + k + "</option>"; }).join("");
+  $("cq").addEventListener("input", function(e){ CF.q = e.target.value.toLowerCase(); crender(); });
+  $("cfType").addEventListener("change", function(e){ CF.t = e.target.value; crender(); });
+  $("cfStatus").addEventListener("change", function(e){ CF.s = e.target.value; crender(); });
+  $("cbtnReset").addEventListener("click", function(){
+    CF = { q: "", t: "", s: "" }; $("cq").value = ""; $("cfStatus").value = ""; crender();
+  });
+
+  function cFilt(ignoreS){
+    return COMM_DATA.filter(function(d){
+      return (!CF.t || d.type === CF.t) &&
+        (ignoreS || !CF.s || d.status === CF.s) &&
+        (!CF.q || [d.alat, d.pol, d.merk, d.model, d.type, d.ssc].join(" ").toLowerCase().indexOf(CF.q) >= 0);
+    });
+  }
+
+  function crenderKpis(){
+    var base = cFilt(true);
+    var c = function(s){ return base.filter(function(d){ return d.status === s; }).length; };
+    var tot = base.length;
+    var on = base.filter(function(d){ return d.su === "ON HIRE"; }).length;
+    var pct = tot ? Math.round(c("Aktif") / tot * 100) : 0;
+    var items = [
+      ["Total Unit", tot, "#F7941D", on + " ON HIRE · " + (tot - on) + " OFF HIRE", ""],
+      ["Aktif", c("Aktif"), C_COL["Aktif"], pct + "% dari total", "Aktif"],
+      ["Segera Habis", c("Segera Habis"), C_COL["Segera Habis"], "≤ " + C_AMBANG + " hari (H-1 bulan)", "Segera Habis"],
+      ["Kadaluarsa", c("Kadaluarsa"), C_COL["Kadaluarsa"], "perlu pembaruan comm.", "Kadaluarsa"],
+      ["Belum Ada Tanggal", c("Belum Ada Tanggal"), C_COL["Belum Ada Tanggal"], "belum ada LAST COMM", "Belum Ada Tanggal"]
+    ];
+    $("ckpis").innerHTML = items.map(function(it){
+      return '<button type="button" class="kpi' + (CF.s === it[4] && it[4] ? " on" : "") + '" style="--c:' + it[2] + '" data-f="' + esc(it[4]) + '">' +
+        '<span class="lab"><i></i>' + esc(it[0]) + '</span><h2>' + it[1] + '</h2><span>' + (it[3] || "&nbsp;") + "</span></button>";
+    }).join("");
+    var urgent = COMM_DATA.filter(function(d){ return d.status === "Segera Habis" || d.status === "Kadaluarsa"; }).length;
+    var badge = $("commBadge");
+    badge.hidden = urgent === 0;
+    badge.textContent = urgent;
+  }
+  $("ckpis").addEventListener("click", function(e){
+    var k = e.target.closest(".kpi"); if (!k) return;
+    var f = k.getAttribute("data-f");
+    CF.s = CF.s === f ? "" : f; $("cfStatus").value = CF.s; crender();
+  });
+
+  function crenderCharts(){
+    var base = cFilt(true), tot = base.length;
+    var cnt = function(st){ return base.filter(function(d){ return d.status === st; }).length; };
+    var pct = tot ? Math.round(cnt("Aktif") / tot * 100) : 0;
+    drawDonut($("c2"), C_ORDER.map(cnt), C_ORDER.map(function(x){ return C_COL[x]; }), tot);
+    $("cctr").innerHTML = "<b>" + pct + "%</b><span>aktif</span>";
+    $("cleg").innerHTML = C_ORDER.map(function(x){
+      return '<div class="lg"><i style="background:' + C_COL[x] + '"></i>' + x + "<b>" + cnt(x) + "</b></div>";
+    }).join("");
+
+    var byType = {}, torder = [];
+    base.forEach(function(d){ var t = d.type || "—"; if (!byType[t]){ byType[t] = []; torder.push(t); } byType[t].push(d); });
+    torder.sort(function(a, b){ return byType[b].length - byType[a].length; });
+    $("cbars").innerHTML = torder.length ? torder.map(function(t){
+      var it = byType[t];
+      var ok = it.filter(function(d){ return d.status === "Aktif"; }).length;
+      return '<div class="brow"><div class="bl"><span>' + esc(t) + "</span><em>" + ok + "/" + it.length + ' aktif</em></div><div class="bt">' +
+        C_ORDER.map(function(x){
+          var n = it.filter(function(d){ return d.status === x; }).length;
+          return n ? '<div style="flex:' + n + ";background:" + C_COL[x] + (x === "Segera Habis" ? ";color:#231600" : "") + '" title="' + x + ": " + n + '">' + n + "</div>" : "";
+        }).join("") + "</div></div>";
+    }).join("") : '<p class="nofile">Tidak ada data pada filter ini.</p>';
+
+    var pr = base.filter(function(d){ return d.status === "Kadaluarsa" || d.status === "Segera Habis"; })
+      .sort(function(a, b){ return a.sisa - b.sisa; }).slice(0, 8);
+    if (pr.length){
+      $("cprio").innerHTML = pr.map(function(d){
+        var t = d.status === "Kadaluarsa" ? "Lewat " + (-d.sisa) + " hari" : d.sisa + " hari lagi";
+        return '<div class="pr"><i style="background:' + C_COL[d.status] + '"></i><div><strong>' + esc(d.alat) + " — " + esc(d.merk) + " " + esc(d.model) + "</strong><span>" + esc(d.type) + " · Expired " + fmt(d.exp) + '</span></div><em style="color:' + (d.status === "Segera Habis" ? "#9A6B00" : C_COL[d.status]) + '">' + t + "</em></div>";
+      }).join("");
+    } else {
+      var next = base.filter(function(d){ return d.status === "Aktif" && d.sisa != null; })
+        .sort(function(a, b){ return a.sisa - b.sisa; }).slice(0, 3);
+      $("cprio").innerHTML = '<p class="nofile">Tidak ada unit yang kadaluarsa atau jatuh tempo dalam ' + C_AMBANG + ' hari ke depan.</p>' +
+        (next.length ? '<p class="nofile" style="margin:12px 0 2px"><b>Kadaluarsa terdekat berikutnya:</b></p>' + next.map(function(d){
+          return '<div class="pr"><i style="background:' + C_COL["Aktif"] + '"></i><div><strong>' + esc(d.alat) + " — " + esc(d.merk) + " " + esc(d.model) + "</strong><span>" + esc(d.type) + '</span></div><em style="color:var(--mut)">' + fmt(d.exp) + "<br>" + d.sisa + " hari lagi</em></div>";
+        }).join("") : "");
+    }
+  }
+
+  var CCOLS = [["no","No"],["pol","No Pol"],["su","Status Unit"],["alat","Nomor Alat"],["ssc","No Reg SSC"],["sbc","No Reg SBC"],["stc","No Reg STC"],["merk","Merk Alat"],["model","Model Alat"],["type","Type Alat"],["dept","Dept Pengguna"],["pemilik","Perusahaan Pemilik"],["perusahaan","Perusahaan"],["last","Last Comm"],["exp","Expired Comm"],["sisa","Sisa Hari"],["status","Status"]];
+  $("cthead").innerHTML = CCOLS.map(function(c){ return '<th data-k="' + c[0] + '">' + c[1] + " ⇅</th>"; }).join("");
+  $("cthead").addEventListener("click", function(e){
+    var th = e.target.closest("th"); if (!th) return;
+    var k = th.getAttribute("data-k");
+    csortD = csortK === k ? -csortD : 1; csortK = k; crender();
+  });
+
+  function crender(){
+    fillCType(); crenderKpis(); crenderCharts();
+    var rows = cFilt(false).slice().sort(function(a, b){
+      var x = a[csortK], y = b[csortK];
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      if (typeof x === "string"){ x = x.toLowerCase(); y = String(y).toLowerCase(); }
+      return (x > y ? 1 : x < y ? -1 : 0) * csortD;
+    });
+    $("ctb").innerHTML = rows.map(function(d){
+      var cell = function(l, v){ return '<td data-l="' + l + '">' + (v ? esc(v) : "—") + "</td>"; };
+      return "<tr>" +
+        '<td data-l="No">' + d.no + "</td>" +
+        cell("No Pol", d.pol) +
+        '<td data-l="Status Unit">' + esc(d.su) + "</td>" +
+        '<td data-l="Nomor Alat"><b>' + esc(d.alat) + "</b></td>" +
+        cell("No Reg SSC", d.ssc) + cell("No Reg SBC", d.sbc) + cell("No Reg STC", d.stc) +
+        cell("Merk Alat", d.merk) + cell("Model Alat", d.model) + cell("Type Alat", d.type) +
+        cell("Dept Pengguna", d.dept) + cell("Perusahaan Pemilik", d.pemilik) + cell("Perusahaan", d.perusahaan) +
+        '<td data-l="Last Comm">' + fmt(d.last) + "</td>" +
+        '<td data-l="Expired Comm">' + fmt(d.exp) + (d.recalc ? ' <span class="recalc" title="Dihitung ulang: LAST COMM + 1 tahun">*</span>' : "") + "</td>" +
+        '<td data-l="Sisa Hari">' + (d.sisa == null ? "—" : d.sisa) + "</td>" +
+        '<td data-l="Status"><span class="badge ' + C_CLS[d.status] + '">' + d.status + "</span></td>" +
+      "</tr>";
+    }).join("") || '<tr><td colspan="17" style="text-align:center;padding:22px" class="nofile">Tidak ada unit yang cocok dengan pencarian / filter.</td></tr>';
+    $("ccount").textContent = rows.length + " dari " + COMM_DATA.length + " unit ditampilkan";
+  }
+  $("cbtnCSV").addEventListener("click", function(){
+    var h = ["No","No Pol","Status Unit","Nomor Alat","No Reg SSC","No Reg SBC","No Reg STC","Merk Alat","Model Alat","Type Alat","Dept Pengguna","Perusahaan Pemilik","Perusahaan","Last Comm","Expired Comm","Expired Dihitung Ulang","Sisa Hari","Status"];
+    var r = cFilt(false).map(function(d){ return [d.no, d.pol || "", d.su || "", d.alat || "", d.ssc || "", d.sbc || "", d.stc || "", d.merk || "", d.model || "", d.type || "", d.dept || "", d.pemilik || "", d.perusahaan || "", d.last || "", d.exp || "", d.recalc ? "Ya" : "Tidak", d.sisa == null ? "" : d.sisa, d.status]; });
+    var csv = [h].concat(r).map(function(x){ return x.map(function(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
+    download(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }), "register_commissioning_SSCP.csv");
+    toast("CSV commissioning diekspor (" + r.length + " unit).");
+  });
+  crender();
 </script>
 </body>
 </html>

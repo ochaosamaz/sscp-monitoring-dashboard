@@ -2741,13 +2741,13 @@
     var late = base.filter(function(d){ return d.late; }).length;
     var pct = base.length ? Math.round(c("Full-Received") / base.length * 100) : 0;
     var items = [
-      ["Total Item", base.length, "#F7941D", "item order terpantau", ""],
-      ["Total PR", nPr, "#F7941D", "nomor PR unik", "__pr"],
-      ["Full-Received", c("Full-Received"), P_COL["Full-Received"], pct + "% dari total item", "Full-Received"],
-      ["None-Received", c("None-Received"), P_COL["None-Received"], "sudah ada PO, belum diterima", "None-Received"],
-      ["Partial-Received", c("Partial-Received"), P_COL["Partial-Received"], "diterima sebagian", "Partial-Received"],
-      ["Belum Ada PO", noPo, P_COL["Belum Ada PO"], "tanpa PO No & ETA", "Belum Ada PO"],
-      ["Terlambat", late, P_COL["Terlambat"], "ETA lewat, belum Full-Received", "__late"]
+      ["Total Item", base.length, "#F7941D", "", ""],
+      ["Total PR", nPr, "#F7941D", "", "__pr"],
+      ["Full-Received", c("Full-Received"), P_COL["Full-Received"], "", "Full-Received"],
+      ["None-Received", c("None-Received"), P_COL["None-Received"], "", "None-Received"],
+      ["Partial-Received", c("Partial-Received"), P_COL["Partial-Received"], "", "Partial-Received"],
+      ["Belum Ada PO", noPo, P_COL["Belum Ada PO"], "", "Belum Ada PO"],
+      ["Terlambat", late, P_COL["Terlambat"], "", "__late"]
     ];
     $("pkpis").innerHTML = items.map(function(it){
       var on = (it[4] === "__late" && PF.late) || (it[4] && it[4] !== "__late" && it[4] !== "__pr" && PF.s === it[4] && !PF.late);
